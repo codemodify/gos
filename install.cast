@@ -1,0 +1,9 @@
+{"version":3,"term":{"cols":144,"rows":37,"type":"xterm-256color","version":"Konsole 25.12.3","theme":{"fg":"#18f018","bg":"#000000","palette":"#000000:#b21818:#18b218:#b26818:#1818b2:#b218b2:#18b2b2:#b2b2b2:#686868:#ff5454:#54ff54:#ffff54:#5454ff:#ff54ff:#54ffff:#ffffff"}},"timestamp":1774741022,"env":{"SHELL":"/bin/bash"}}
+[0.533, "o", "\u001b]0;user@arch-box:~/Downloads\u0007"]
+[0.006, "o", "\r\r\n╭─ \u001b[90muser@arch-box\u001b[0m ── \u001b[33m~/Downloads\u001b[0m\r\r\n╰❯ "]
+[0.962, "o", "go install github.com/codemodify/gos@latest"]
+[1.438, "o", "\r\n"]
+[5.692, "o", "go: downloading github.com/codemodify/gos v0.0.0-20260328231349-6cfc79f343a3\r\n"]
+[0.475, "o", "\u001b]0;user@arch-box:~/Downloads\u0007"]
+[0.007, "o", "\r\r\n╭─ \u001b[90muser@arch-box\u001b[0m ── \u001b[33m~/Downloads\u001b[0m\r\r\n╰❯ "]
+[0.002, "x", "0"]

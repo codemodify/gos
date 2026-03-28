@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<title>gos</title>
+
+	<link href="https://fonts.googleapis.com/css2?family=Titillium+Web:wght@200;300;400;600;700;900&display=swap" rel="stylesheet" />
+
+	<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@200;300;400;600;700;900&display=swap" rel="stylesheet" />
+
+	<link rel="stylesheet" type="text/css" href="asciinema-player.css" />
+	<style>
+		body {
+			font-family: 'Titillium Web', sans-serif;
+		}
+
+		*, *::before, *::after {
+			box-sizing: border-box;
+			margin: 0;
+			padding: 0;
+		}
+
+		body {
+			background: #0d1117;
+			color: #e6edf3;
+			min-height: 100vh;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			justify-content: center;
+		}
+
+		.hero {
+			width: 100%;
+			max-width: 1100px;
+			padding: 60px 40px;
+		}
+
+		.asides {
+			display: flex;
+			gap: 60px;
+			justify-content: space-between;
+			align-items: center;
+		}
+
+		.hero-text {
+			flex: 1;
+			min-width: 0;
+		}
+
+		.hero-text h1 {
+			font-size: 3rem;
+			font-weight: 700;
+			line-height: 1.15;
+			margin-bottom: 1rem;
+			background: linear-gradient(135deg, #e6edf3 0%, #7d8fa3 100%);
+			-webkit-background-clip: text;
+			-webkit-text-fill-color: transparent;
+			background-clip: text;
+		}
+
+		.hero-text p {
+			font-size: 1.15rem;
+			color: #8b949e;
+			line-height: 1.7;
+			margin-bottom: 2rem;
+		}
+
+		.action-buttons {
+			display: flex;
+			gap: 12px;
+			flex-wrap: wrap;
+		}
+
+		.btn {
+			display: inline-block;
+			padding: 10px 24px;
+			border-radius: 6px;
+			font-size: 0.95rem;
+			font-weight: 600;
+			text-decoration: none;
+			transition: opacity 0.15s;
+		}
+
+		.btn:hover {
+			opacity: 0.85;
+		}
+
+		.btn-primary {
+			background: #238636;
+			color: #fff;
+		}
+
+		.btn-secondary {
+			background: #21262d;
+			color: #e6edf3;
+			border: 1px solid #30363d;
+		}
+
+		/* ── Demo panel ── */
+		.display-right {
+			flex: 1;
+			min-width: 0;
+			perspective: 1500px;
+		}
+
+		.display-right > .caption {
+			transform: rotateY(-30deg);
+		}
+
+		.display-left {
+			flex: 1;
+			min-width: 0;
+			perspective: 1500px;
+		}
+
+		.display-left > .caption {
+			transform: rotateY(30deg);
+		}
+
+		.caption {
+			display: block;
+		}
+
+		#demo {
+			display: block;
+			margin-bottom: 0.75em;
+		}
+
+		/* Asciinema player overrides */
+		.ap-wrapper .ap-player {
+			box-shadow: 10px 10px 15px rgba(0, 0, 0, 0.45);
+			border-radius: 10px;
+			overflow: hidden;
+			background:
+				rgb(0 0 0 / 0.7)
+				linear-gradient(
+					135deg,
+					transparent 0%,
+					rgb(200 200 200 / 0.25) 46%,
+					rgb(200 200 200 / 0.15) 46.5%,
+					transparent 100%
+				);
+		}
+
+		.ap-player pre.ap-terminal {
+			border-color: transparent !important;
+			background-color: transparent !important;
+		}
+
+		.caption-text {
+			font-size: 0.85rem;
+			color: #6e7681;
+			text-align: center;
+		}
+
+		/* ── Responsive ── */
+		@media (max-width: 768px) {
+			.asides {
+				flex-direction: column;
+			}
+
+			.display-right > .caption {
+				transform: none;
+			}
+
+			.display-left > .caption {
+				transform: none;
+			}
+
+			.hero-text h1 {
+				font-size: 2rem;
+			}
+		}
+	</style>
+</head>
+
+<body>
+	<section class="hero">
+		<div class="asides">
+			<div class="hero-text">
+				<h2>crate powerful Go scripts</h2>
+				<span style="font-family: 'JetBrains Mono'; color:#00ff00;">gos</span> is the missing Go lang scripting engine allowing cross platform execution of Go scripts without compromise.
+
+				<br /><br />
+				- drop the script + run it
+				<br />- leverage Go power, no compilation required
+
+				<br /><br />
+				see parallel implementation of CP ->
+				<a href="https://github.com/codemodify/gos/tree/dev/samples/05" target="_blank" style="color: #ffffff">here</a>
+			</div>
+
+			<div class="display-right">
+				<div class="caption">
+					<p class="caption-text">demo</p>
+					<div id="demo"></div>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<br />
+	<br />
+
+	<section class="hero">
+		<div class="asides">
+			<div class="display-left">
+				<div class="caption">
+					<p class="caption-text">install</p>
+					<div id="install"></div>
+				</div>
+			</div>
+
+			<div class="hero-text">
+				<h2>easy setup</h2>
+			</div>
+
+		</div>
+	</section>
+
+	<script src="asciinema-player.min.js"></script>
+	<script>
+		AsciinemaPlayer.create('demo.cast', document.getElementById('demo'), {
+			preload: true,
+			autoPlay: true,
+			controls: true
+		});
+		AsciinemaPlayer.create('install.cast', document.getElementById('install'), {
+			preload: true,
+			autoPlay: true,
+			controls: true
+		});
+	</script>
+</body>
+
+</html>
