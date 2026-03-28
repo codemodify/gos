@@ -1,0 +1,5 @@
+#!/usr/bin/env gos
+
+func main() {
+	fmt.Println("hello world")
+}
