@@ -1,0 +1,43 @@
+{
+  "name": "gos",
+  "scopeName": "source.gos",
+  "patterns": [
+    {
+      "comment": "#!/usr/bin/env gos",
+      "name": "comment.line.shebang.gos",
+      "match": "\\A#!.*$"
+    },
+    { "include": "source.go" }
+  ],
+  "injections": {
+    "L:source.gos -string -comment": {
+      "patterns": [
+        {
+          "comment": "()=>{",
+          "match": "(\\()(\\))\\s*(=>)(?=\\s*\\{)",
+          "captures": {
+            "1": { "name": "punctuation.definition.begin.bracket.round.go" },
+            "2": { "name": "punctuation.definition.end.bracket.round.go" },
+            "3": { "name": "storage.type.function.arrow.gos" }
+          }
+        },
+        {
+          "comment": "(name string)=>{",
+          "name": "storage.type.function.arrow.gos",
+          "match": "=>(?=\\s*\\{)"
+        },
+        {
+          "comment": "gos.Flow, gos.Exec, gos.Helpers.Strings and the others",
+          "match": "(?<![\\w.])(gos)(?:(\\.)(Flow|Terminal|Exec|File|JSON|HTTP|Helpers)\\b(?:(\\.)(Strings)\\b)?)?(?=\\.)",
+          "captures": {
+            "1": { "name": "support.class.gos" },
+            "2": { "name": "punctuation.other.period.go" },
+            "3": { "name": "support.class.gos" },
+            "4": { "name": "punctuation.other.period.go" },
+            "5": { "name": "support.class.gos" }
+          }
+        }
+      ]
+    }
+  }
+}

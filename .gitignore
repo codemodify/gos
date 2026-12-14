@@ -1,2 +1,5 @@
 .vscode
 .gobuild*
+/gos
+/gos.exe
+/dist/

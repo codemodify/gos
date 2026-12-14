@@ -1,0 +1,25 @@
+#!/usr/bin/env gos
+
+func main() {
+	var arg1 = gos.GetArgs(1)
+	var arg2 = gos.GetArgs(2)
+	var arg3 = gos.GetArgs(3)
+	var arg4 = gos.GetArgs(4)
+
+	gos.Terminal.Printf("arg1: %s\n", arg1)
+	gos.Terminal.Printf("arg2: %s\n", arg2)
+	gos.Terminal.Printf("arg3: %s\n", arg3)
+	gos.Terminal.Printf("arg4: %s\n", arg4)
+
+	var fisrtCPOutput = ""
+	var secondCPOutput = ""
+
+	gos.Flow.RunParallel(()=>{
+		fisrtCPOutput = gos.Exec.Run("cp -r", arg1, arg2)
+	}).RunParallel(()=>{
+		secondCPOutput = gos.Exec.Run("cp -r", arg3, arg4)
+	}).OnDone(()=>{
+		gos.Terminal.Printf("CP 1 done, output: %s\n", fisrtCPOutput)
+		gos.Terminal.Printf("CP 2 done, output: %s\n", secondCPOutput)
+	})
+}

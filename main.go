@@ -1,166 +1,159 @@
 package main
 
 import (
-	"embed"
+	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
+	"runtime/debug"
 	"strings"
 )
 
-//go:embed _framework
-var embeddedFramework embed.FS
+const usage = `Usage: gos <script> [arguments]            run a script
+   or: cat script.gos | gos               run a script from stdin
+   or: gos - [arguments]                  the same, with arguments
+   or: gos build <script> [output]        make a program that runs without gos and Go
+   or: gos check <script>                 show the script's errors without running it
+   or: gos version                        show the version of gos`
+
+// version is set by release.gos.
+var version string
 
 func main() {
-	tempFolder, err := os.MkdirTemp("", "gos_temp_build_*")
+	userCache, err := os.UserCacheDir()
 	if err != nil {
-		panic(err)
+		fail(err)
 	}
-	// fmt.Println("TEMP: ", tempFolder)
-	// FIXME:
-	defer os.RemoveAll(tempFolder)
+	cacheFolder := filepath.Join(userCache, "gos")
 
-	err = copyTree(embeddedFramework, "_framework", tempFolder)
+	args := os.Args[1:]
+	if len(args) > 0 {
+		switch args[0] {
+		case "build":
+			if len(args) < 2 || len(args) > 3 {
+				failUsage()
+			}
+			output, err := buildStandalone(cacheFolder, args[1], strings.Join(args[2:], ""))
+			if err != nil {
+				fail(err)
+			}
+			fmt.Println(output)
+			return
+		case "version":
+			if len(args) != 1 {
+				failUsage()
+			}
+			fmt.Println(gosVersion())
+			return
+		case "check":
+			if len(args) != 2 {
+				failUsage()
+			}
+			name, script, err := readScript(args[1])
+			if err == nil {
+				err = checkScript(cacheFolder, name, script)
+			}
+			if err != nil {
+				fail(err)
+			}
+			return
+		}
+	}
+
+	if len(args) == 0 {
+		if !isPiped(os.Stdin) {
+			failUsage()
+		}
+		args = []string{"-"}
+	}
+	name, script, err := readScript(args[0])
 	if err != nil {
-		panic(err)
+		fail(err)
 	}
-
-	if len(os.Args) >= 2 && os.Args[1] != "-" {
-		err = runFile(tempFolder, os.Args[1], os.Args[1:]...)
-	} else if shouldReadFromStdin(os.Args) {
-		err = runStdin(tempFolder, os.Args[1:]...)
-	} else {
-		println("Usage: gos <file>")
-		println("   or: cat script.gos | gos")
-		println("   or: gos -")
-		os.Exit(1)
-	}
-
+	binary, err := buildScript(cacheFolder, name, script)
 	if err != nil {
-		fmt.Printf("err: %s\n", err.Error())
-		os.Exit(1)
+		fail(err)
 	}
+
+	// the script sees its own name as os.Args[0], then its arguments
+	exitCode, err := runBinary(binary, args)
+	if err != nil {
+		fail(err)
+	}
+	os.Exit(exitCode)
 }
 
-func runFile(tempFolder string, file string, args ...string) error {
+// gosVersion is the release, or what go install knows about the source.
+func gosVersion() string {
+	if version != "" {
+		return version
+	}
+	if info, ok := debug.ReadBuildInfo(); ok {
+		return info.Main.Version
+	}
+	return "unknown"
+}
+
+func fail(err error) {
+	fmt.Fprintf(os.Stderr, "err: %s\n", err)
+	os.Exit(1)
+}
+
+func failUsage() {
+	fmt.Fprintln(os.Stderr, usage)
+	os.Exit(1)
+}
+
+// readScript returns the script and the name errors show for it. The file -
+// is stdin.
+func readScript(file string) (string, []byte, error) {
+	if file == "-" {
+		script, err := io.ReadAll(os.Stdin)
+		return "stdin.gos", script, err
+	}
+
 	absFile, err := filepath.Abs(file)
 	if err != nil {
-		return err
+		return "", nil, err
 	}
-
-	data, err := os.ReadFile(absFile)
-	if err != nil {
-		return err
-	}
-
-	return runContent(tempFolder, data, args)
+	script, err := os.ReadFile(absFile)
+	return absFile, script, err
 }
 
-func runStdin(tempFolder string, args ...string) error {
-	data, err := io.ReadAll(os.Stdin)
-	if err != nil {
-		return err
-	}
-
-	return runContent(tempFolder, data, args)
+func isPiped(file *os.File) bool {
+	stat, err := file.Stat()
+	return err == nil && stat.Mode()&os.ModeCharDevice == 0
 }
 
-func runContent(tempFolder string, data []byte, args []string) error {
-	err := os.Chdir(tempFolder)
+// buildStandalone builds the script into output, by default the script's name
+// without its extension, in the current folder. GOOS and GOARCH choose another
+// system.
+func buildStandalone(cacheFolder, file, output string) (string, error) {
+	name, script, err := readScript(file)
 	if err != nil {
-		panic(err)
+		return "", err
 	}
 
-	tempFile := "main.go"
-
-	err = saveToFile(tempFile, data)
-	if err != nil {
-		return err
-	}
-
-	tempFileContent := string(data)
-
-	tempFileContent = strings.ReplaceAll(tempFileContent, "#!/usr/bin/env gos", "")
-
-	// dictionaries
-	tempFileContent = strings.ReplaceAll(tempFileContent, " = {", " = map[string]any{")
-
-	// arrays
-	fromIndex := 0
-	for {
-		fromIndex = strings_IndexFromIndex(tempFileContent, " = [", fromIndex)
-		if fromIndex == -1 {
-			break
+	if output == "" {
+		output = strings.TrimSuffix(filepath.Base(name), filepath.Ext(name))
+		if targetSystem() == "windows" {
+			output += ".exe"
 		}
-
-		tempFileContent = replaceOnceFromIndex(tempFileContent, fromIndex, " = [", " = []any[")
-
-		tempFileContent, fromIndex = replaceOnceOpenAndClosingTokens(tempFileContent, fromIndex+8, '[', ']', '{', '}')
 	}
-
-	tempFileContent = strings.ReplaceAll(tempFileContent, "(()=>{", "(func(){")
-
-	// helpers
-	tempFileContent = strings.ReplaceAll(tempFileContent, "gos.Helpers.Strings.Format", "fmt.Sprintf")
-
-	// save
-	err = saveToFile(tempFile, []byte(tempFileContent))
-	if err != nil {
-		return err
+	if output, err = filepath.Abs(output); err != nil {
+		return "", err
 	}
-
-	err = inserIntoFile(tempFile, "package main")
-	if err != nil {
-		return err
+	if output == name {
+		return "", errors.New("the program would replace the script, give it another name: gos build <script> <output>")
 	}
-
-	err = run(true, "go", "mod", "init", "gos-build")
-	if err != nil {
-		return err
-	}
-
-	err = run(true, "go", "mod", "tidy")
-	if err != nil {
-		return err
-	}
-
-	err = run(true, "goimports", "-w", tempFile)
-	if err != nil {
-		return err
-	}
-
-	err = run(true, "gofmt", "-w", tempFile)
-	if err != nil {
-		return err
-	}
-
-	argsUpdated := append([]string{"run", "."}, args[:]...)
-	err = run(false, "go", argsUpdated[:]...)
-	if err != nil {
-		return err
-	}
-
-	return nil
+	return output, compileScript(cacheFolder, name, script, standaloneBuild(output))
 }
 
-func shouldReadFromStdin(args []string) bool {
-	stat, err := os.Stdin.Stat()
-	if err != nil {
-		return false
+func targetSystem() string {
+	if system := os.Getenv("GOOS"); system != "" {
+		return system
 	}
-
-	return shouldReadFromStdinMode(args, stat.Mode())
-}
-
-func shouldReadFromStdinMode(args []string, stdinMode os.FileMode) bool {
-	if len(args) >= 2 && args[1] == "-" {
-		return true
-	}
-
-	if len(args) >= 2 {
-		return false
-	}
-
-	return stdinMode&os.ModeCharDevice == 0
+	return runtime.GOOS
 }

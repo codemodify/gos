@@ -1,0 +1,55 @@
+{
+  "gos": {
+    "CountBy": "(items, (item T) string =>{ ... }) List\nCounts the items that share the name the block returns, the biggest first: .Top(5), then .Name and .Count",
+    "Exec": "Run programs, without a shell",
+    "File": "Read, write and find text files",
+    "Flow": "Run blocks one after another or at the same time",
+    "ForEach": "(items, (item T)=>{ ... })\nRuns the block for every item, several at the same time, and waits for all of them",
+    "GetArgs": "(index int) string\nAn argument of the script, counted from 1",
+    "Helpers": "Small helpers",
+    "HTTP": "Web requests",
+    "JSON": "Read and write JSON",
+    "Terminal": "Print to the terminal"
+  },
+  "gos.Exec": {
+    "Run": "(command string, args ...string) string\nReturns the output. Stops the script if the command fails",
+    "RunIgnoreErr": "(command string, args ...string) string\nReturns the output, and goes on if the command fails",
+    "RunCatchErr": "(command string, args ...string) Result\nReturns .Output, .ExitCode and .Err",
+    "Interactive": "(command string, args ...string)\nConnects the command to the terminal. Stops the script if it fails",
+    "Pipe": "(command string, args ...string) Pipeline\nStarts a pipeline: .Pipe(...).Run() or .ToFile(path)"
+  },
+  "gos.File": {
+    "Read": "(path string) string\nReturns the whole file",
+    "Lines": "(path string) []string\nReturns the file's lines",
+    "Write": "(path string, text string)\nReplaces what the file holds",
+    "Append": "(path string, text string)\nAdds text at the end of the file",
+    "Exists": "(path string) bool\nTells whether there is a file or folder",
+    "Find": "(pattern string) []string\nLists the files that match, such as \"logs/*.txt\""
+  },
+  "gos.Flow": {
+    "Run": "(()=>{ ... }) Flow\nRuns the block and waits for it",
+    "RunParallel": "(()=>{ ... }) Flow\nStarts the block and goes on",
+    "OnDone": "(()=>{ ... })\nWaits for the parallel blocks of its chain, then runs the block"
+  },
+  "gos.HTTP": {
+    "Get": "(url string) string\nReturns what the server sends",
+    "GetCatchErr": "(url string) Result\nReturns .Body, .StatusCode and .Err",
+    "Post": "(url string, contentType string, body string) string\nSends body and returns the answer",
+    "PostCatchErr": "(url string, contentType string, body string) Result\nReturns .Body, .StatusCode and .Err"
+  },
+  "gos.Helpers": {
+    "Strings": "Text helpers"
+  },
+  "gos.Helpers.Strings": {
+    "Format": "(format string, values ...any) string\nLike fmt.Sprintf"
+  },
+  "gos.JSON": {
+    "Parse": "(text string) Value\nReads JSON of any shape: .Get(\"users\", 0, \"name\"), .Set(\"name\", value)",
+    "ParseInto": "(text string, target any)\nReads JSON into a pointer to your own type",
+    "Format": "(value any) string\nReturns value as indented JSON"
+  },
+  "gos.Terminal": {
+    "Println": "(values ...any)\nPrints the values and ends the line",
+    "Printf": "(format string, values ...any)\nPrints like fmt.Printf"
+  }
+}

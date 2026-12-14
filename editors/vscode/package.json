@@ -1,0 +1,66 @@
+{
+  "name": "gos",
+  "displayName": "gos",
+  "description": "Highlighting, errors and completion for gos, Go scripting",
+  "version": "0.3.0",
+  "publisher": "codemodify",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/codemodify/gos"
+  },
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "gos",
+        "aliases": [
+          "gos",
+          "Go Script"
+        ],
+        "extensions": [
+          ".gos"
+        ],
+        "firstLine": "^#!.*\\bgos\\b",
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "gos",
+        "scopeName": "source.gos",
+        "path": "./gos.tmLanguage.json"
+      }
+    ],
+    "configurationDefaults": {
+      "[gos]": {
+        "editor.insertSpaces": false
+      }
+    },
+    "configuration": {
+      "title": "gos",
+      "properties": {
+        "gos.path": {
+          "type": "string",
+          "default": "gos",
+          "scope": "machine",
+          "description": "The gos program, used to find errors when a script is opened or saved."
+        }
+      }
+    }
+  },
+  "main": "./extension.js",
+  "activationEvents": [
+    "onLanguage:gos"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Errors are only shown in trusted workspaces."
+    }
+  }
+}

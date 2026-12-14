@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>gos next to bash, Python, PowerShell and bat</title>
+<style>
+:root{color-scheme:light dark;--bg:#f6f7f5;--card:#fff;--ink:#1c2321;--dim:#5b6663;--line:#d9dedb;--acc:#0b6e63;--bad:#b3372b;--soft:#e2f0ed;--c:#66706d;--s:#9a4a12;--k:#5a3fa8;--v:#1d5fa8}
+@media(prefers-color-scheme:dark){:root{--bg:#141817;--card:#1c2220;--ink:#e6ebe9;--dim:#9ca8a4;--line:#313a37;--acc:#62cbbb;--bad:#f08a7c;--soft:#1b3430;--c:#8f9b97;--s:#e8a36f;--k:#b9a3f5;--v:#83b8f2}}
+*{box-sizing:border-box}html{scroll-padding-top:5rem}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+main,header{max-width:1500px;margin:auto;padding:0 24px}header{padding-top:48px}
+h1{font-size:clamp(1.8rem,4vw,2.7rem);line-height:1.15;letter-spacing:-.02em;margin:0 0 12px;text-wrap:balance}
+header p{max-width:68ch;color:var(--dim);margin:0 0 16px}
+a{color:var(--acc)}ol{columns:2 320px;padding-left:1.3em;margin:20px 0 28px}
+.bar{position:sticky;top:0;z-index:2;background:var(--bg);border-block:1px solid var(--line)}
+.bar fieldset{max-width:1500px;margin:auto;padding:10px 24px;border:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bar legend{float:left;margin-right:8px;color:var(--dim);padding:0}
+.bar label{border:1px solid var(--line);background:var(--card);border-radius:6px;padding:4px 12px 4px 9px;cursor:pointer}
+.bar label:has(:checked){border-color:var(--acc);background:var(--soft)}.bar label:has(:focus-visible){outline:2px solid var(--acc);outline-offset:2px}
+input{accent-color:var(--acc);margin:0 7px 0 0}
+section{margin:52px 0}h2{font-size:1.45rem;margin:0 0 4px;line-height:1.25}h2 span{color:var(--acc);margin-right:.55em}
+.task{margin:0 0 14px;color:var(--dim);max-width:75ch}
+.grid{display:grid;grid-template-columns:repeat(var(--cols,3),minmax(0,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;min-width:0;overflow:hidden}
+.card[data-lang=gos]{border-color:var(--acc)}.card[hidden]{display:none}
+h3{font-size:.95rem;margin:0;padding:8px 14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between}
+[data-lang=gos] h3{background:var(--soft)}.n{font-weight:400;color:var(--dim);font-size:.85rem}
+pre{margin:0;padding:14px;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.55 ui-monospace,"Cascadia Code",Menlo,Consolas,monospace;tab-size:2}
+.l{display:block;padding-left:4ch;text-indent:-4ch}
+.c{color:var(--c)}.s{color:var(--s)}.k{color:var(--k)}.v{color:var(--v)}.g{color:var(--acc);font-weight:600}
+.res{border-top:1px solid var(--line);padding:10px 14px 12px;border-left:4px solid var(--line)}.res.good{border-left-color:var(--acc);background:var(--soft)}.res.bad{border-left-color:var(--bad)}
+.res p{margin:0;font-size:.95rem}pre.out{padding:8px 0 0;font-size:12px}.res .n{white-space:nowrap}.card{display:flex;flex-direction:column}.card>pre{flex:1}
+.none{margin:0;padding:14px;color:var(--dim)}.verdict{max-width:90ch;margin:12px 0 0}.verdict b{color:var(--acc);margin-right:.4em}
+code{font-family:ui-monospace,"Cascadia Code",Menlo,Consolas,monospace;font-size:.9em}pre code{font-size:inherit}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+table{border-collapse:collapse;width:100%;min-width:900px;font-size:.93rem}th,td{text-align:left;vertical-align:top;padding:10px 14px;border-bottom:1px solid var(--line)}
+tr:last-child>*{border-bottom:0}td:nth-child(2),thead th:nth-child(2){background:var(--soft)}
+footer{color:var(--dim);border-top:1px solid var(--line);padding:20px 0 48px;max-width:none}footer p{max-width:75ch;margin:0 0 8px}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}main,header{padding-inline:16px}.bar{position:static}}
+@media print{.bar{display:none}.card,.verdict{break-inside:avoid}}
+</style></head><body>
+<header><h1>Scripts that are checked before they run</h1>
+<p>gos is Go, written as a script. It is as short as bash for running programs, it finds mistakes before the first command runs, and a failed command stops it. Below are three problems it prevents, then eight everyday jobs in five languages.</p></header>
+<div class="bar"><fieldset><legend>Show</legend><label><input type="checkbox" value="gos" checked>gos</label><label><input type="checkbox" value="bash" checked>bash</label><label><input type="checkbox" value="python" checked>Python</label><label><input type="checkbox" value="powershell">PowerShell 7</label><label><input type="checkbox" value="bat">bat</label></fieldset></div>
+<main><section id="why-typo"><h2>A typo can’t stop a deploy halfway</h2><p class="task">The last line misspells <code>version</code>. All three languages complain, but only gos does it before the app is copied. Other languages need a separate checker, such as ShellCheck or Pyflakes.</p><div class="grid"><article class="card" data-lang="gos"><h3>gos</h3><pre><code><span class="l"><span class="c">#!/usr/bin/env gos</span>
+</span><span class="l">
+</span><span class="l">version := <span class="g">gos.GetArgs</span>(1)
+</span><span class="l">
+</span><span class="l"><span class="g">gos.Exec</span>.Run(<span class="s">&quot;scp app&quot;</span>, <span class="s">&quot;web1:/srv/&quot;</span>)
+</span><span class="l"><span class="g">gos.Terminal</span>.Println(<span class="s">&quot;deployed&quot;</span>, verison)
+</span></code></pre><div class="res good"><p>Nothing was copied. The script never started. <span class="n">Exit code 1.</span></p><pre class="out"><code><span class="l">err: go build failed
+</span><span class="l">deploy.gos:6: undefined: verison
+</span></code></pre></div></article>
+<article class="card" data-lang="bash"><h3>bash</h3><pre><code><span class="l"><span class="c">#!/usr/bin/env bash</span>
+</span><span class="l"><span class="k">set</span> -euo pipefail
+</span><span class="l">version=<span class="v">$1</span>
+</span><span class="l">
+</span><span class="l">scp app web1:/srv/
+</span><span class="l"><span class="k">echo</span> <span class="s">&quot;deployed $verison&quot;</span>
+</span></code></pre><div class="res bad"><p>The app is already on the server, even with <code>set -u</code>. <span class="n">Exit code 1.</span></p><pre class="out"><code><span class="l">deploy.sh: line 6: verison: unbound variable
+</span></code></pre></div></article>
+<article class="card" data-lang="python"><h3>Python</h3><pre><code><span class="l"><span class="c">#!/usr/bin/env python3</span>
+</span><span class="l"><span class="k">import</span> subprocess
+</span><span class="l"><span class="k">import</span> sys
+</span><span class="l">
+</span><span class="l">version = sys.argv[1]
+</span><span class="l">
+</span><span class="l">subprocess.run([<span class="s">&quot;scp&quot;</span>, <span class="s">&quot;app&quot;</span>, <span class="s">&quot;web1:/srv/&quot;</span>], check=<span class="k">True</span>)
+</span><span class="l"><span class="k">print</span>(<span class="s">&quot;deployed&quot;</span>, verison)
+</span></code></pre><div class="res bad"><p>The app is already on the server. <span class="n">Exit code 1.</span></p><pre class="out"><code><span class="l">Traceback (most recent call last):
+</span><span class="l">  File &quot;deploy.py&quot;, line 8, in &lt;module&gt;
+</span><span class="l">    print(&quot;deployed&quot;, verison)
+</span><span class="l">                      ^^^^^^^
+</span><span class="l">NameError: name &#x27;verison&#x27; is not defined. Did you mean: &#x27;version&#x27;?
+</span></code></pre></div></article>
+</div></section>
+<section id="why-lost"><h2>A failure in parallel work isn’t lost</h2><p class="task">Copy to three servers at once while the second one has a full disk. This is the version that is easy to write first. <a href="#deploy">Job 1</a> has the careful one.</p><div class="grid"><article class="card" data-lang="gos"><h3>gos</h3><pre><code><span class="l"><span class="c">#!/usr/bin/env gos</span>
+</span><span class="l">
+</span><span class="l"><span class="g">gos.ForEach</span>([<span class="s">&quot;web1&quot;</span>, <span class="s">&quot;web2&quot;</span>, <span class="s">&quot;web3&quot;</span>], (host <span class="k">string</span>)=&gt;{
+</span><span class="l">	<span class="g">gos.Exec</span>.Run(<span class="s">&quot;scp app&quot;</span>, host + <span class="s">&quot;:/srv/&quot;</span>)
+</span><span class="l">})
+</span><span class="l"><span class="g">gos.Terminal</span>.Println(<span class="s">&quot;all deployed&quot;</span>)
+</span></code></pre><div class="res good"><p>Stopped, with the line, the command and its message. <span class="n">Exit code 1.</span></p><pre class="out"><code><span class="l">deploy.gos:4: scp app web2:/srv/: exit status 1
+</span><span class="l">scp: web2: No space left on device
+</span></code></pre></div></article>
+<article class="card" data-lang="bash"><h3>bash</h3><pre><code><span class="l"><span class="c">#!/usr/bin/env bash</span>
+</span><span class="l"><span class="k">set</span> -euo pipefail
+</span><span class="l">
+</span><span class="l"><span class="k">for</span> host <span class="k">in</span> web1 web2 web3; <span class="k">do</span>
+</span><span class="l">  scp app <span class="s">&quot;$host:/srv/&quot;</span> &amp;
+</span><span class="l"><span class="k">done</span>
+</span><span class="l"><span class="k">wait</span>
+</span><span class="l"><span class="k">echo</span> <span class="s">&quot;all deployed&quot;</span>
+</span></code></pre><div class="res bad"><p>Says “all deployed”. A plain <code>wait</code> forgets failures. <span class="n">Exit code 0.</span></p><pre class="out"><code><span class="l">scp: web2: No space left on device
+</span><span class="l">all deployed
+</span></code></pre></div></article>
+<article class="card" data-lang="python"><h3>Python</h3><pre><code><span class="l"><span class="c">#!/usr/bin/env python3</span>
+</span><span class="l"><span class="k">import</span> subprocess
+</span><span class="l"><span class="k">from</span> concurrent.futures <span class="k">import</span> ThreadPoolExecutor
+</span><span class="l">
+</span><span class="l"><span class="k">def</span> copy(host):
+</span><span class="l">    subprocess.run([<span class="s">&quot;scp&quot;</span>, <span class="s">&quot;app&quot;</span>, f<span class="s">&quot;{host}:/srv/&quot;</span>], check=<span class="k">True</span>)
+</span><span class="l">
+</span><span class="l"><span class="k">with</span> ThreadPoolExecutor() <span class="k">as</span> pool:
+</span><span class="l">    pool.map(copy, [<span class="s">&quot;web1&quot;</span>, <span class="s">&quot;web2&quot;</span>, <span class="s">&quot;web3&quot;</span>])
+</span><span class="l"><span class="k">print</span>(<span class="s">&quot;all deployed&quot;</span>)
+</span></code></pre><div class="res bad"><p>Says “all deployed”. <code>map</code> keeps the error to itself until someone reads the results. <span class="n">Exit code 0.</span></p><pre class="out"><code><span class="l">scp: web2: No space left on device
+</span><span class="l">all deployed
+</span></code></pre></div></article>
+</div></section>
+<section id="why-library"><h2>A library is one line, with its version</h2><p class="task">Read a list of servers from a YAML file. gos downloads that exact version on the first run, so the script works the same on every machine with gos and Go.</p><div class="grid"><article class="card" data-lang="gos"><h3>gos</h3><pre><code><span class="l"><span class="c">#!/usr/bin/env gos</span>
+</span><span class="l"><span class="k">import</span> <span class="s">&quot;gopkg.in/yaml.v3@v3.0.1&quot;</span>
+</span><span class="l">
+</span><span class="l"><span class="k">var</span> config <span class="k">struct</span>{ Servers []<span class="k">string</span> }
+</span><span class="l">text := <span class="g">gos.File</span>.Read(<span class="s">&quot;servers.yaml&quot;</span>)
+</span><span class="l"><span class="k">if</span> err := yaml.Unmarshal([]byte(text), &amp;config); err != <span class="k">nil</span> {
+</span><span class="l">	panic(err)
+</span><span class="l">}
+</span><span class="l">
+</span><span class="l"><span class="g">gos.Terminal</span>.Println(strings.Join(config.Servers, <span class="s">&quot;\n&quot;</span>))
+</span></code></pre><div class="res good"><p>Nothing to install first. <span class="n">Exit code 0.</span></p><pre class="out"><code><span class="l">web1
+</span><span class="l">web2
+</span></code></pre></div></article>
+<article class="card" data-lang="bash"><h3>bash</h3><pre><code><span class="l"><span class="c">#!/usr/bin/env bash</span>
+</span><span class="l"><span class="k">set</span> -euo pipefail
+</span><span class="l">
+</span><span class="l">yq -r <span class="s">&#x27;.servers[]&#x27;</span> servers.yaml
+</span></code></pre><div class="res note"><p>Needs <code>yq</code> on every machine. Not run here.</p></div></article>
+<article class="card" data-lang="python"><h3>Python</h3><pre><code><span class="l"><span class="c">#!/usr/bin/env python3</span>
+</span><span class="l"><span class="k">import</span> yaml
+</span><span class="l">
+</span><span class="l"><span class="k">with</span> open(<span class="s">&quot;servers.yaml&quot;</span>) <span class="k">as</span> file:
+</span><span class="l">    config = yaml.safe_load(file)
+</span><span class="l">
+</span><span class="l"><span class="k">print</span>(<span class="s">&quot;\n&quot;</span>.join(config[<span class="s">&quot;servers&quot;</span>]))
+</span></code></pre><div class="res bad"><p>On a machine without PyYAML. Python needs <code>pip install</code> first, or a tool such as <code>uv</code>. <span class="n">Exit code 1.</span></p><pre class="out"><code><span class="l">Traceback (most recent call last):
+</span><span class="l">  File &quot;servers.py&quot;, line 2, in &lt;module&gt;
+</span><span class="l">    import yaml
+</span><span class="l">ModuleNotFoundError: No module named &#x27;yaml&#x27;
+</span></code></pre></div></article>
+</div></section>
+
+<section id="jobs"><h2>Eight everyday jobs</h2><p class="task">Each one ends with the language that fits it best, and that isn’t always gos.</p><ol><li><a href="#deploy">Deploy to several servers</a></li><li><a href="#backup">Back up a folder, keep the last 7</a></li><li><a href="#logs">Find the busiest visitors in a log</a></li><li><a href="#api">Read a web API</a></li><li><a href="#photos">Convert a folder of photos</a></li><li><a href="#health">Check that websites are up</a></li><li><a href="#config">Change a value in a JSON file</a></li><li><a href="#ship">Give the script to someone else</a></li></ol></section>
+<section id="deploy"><h2><span>1</span>Deploy to several servers</h2><p class="task">Build an app, copy it to three servers at the same time, and stop if anything fails.</p><div class="grid"><article class="card" data-lang="gos"><h3>gos<span class="n">4 lines</span></h3><pre><code><span class="l"><span class="c">#!/usr/bin/env gos</span>
+</span><span class="l">
+</span><span class="l"><span class="g">gos.Exec</span>.Run(<span class="s">&quot;go build -o app .&quot;</span>)
+</span><span class="l">
+</span><span class="l"><span class="g">gos.ForEach</span>([<span class="s">&quot;web1&quot;</span>, <span class="s">&quot;web2&quot;</span>, <span class="s">&quot;web3&quot;</span>], (host <span class="k">string</span>)=&gt;{
+</span><span class="l">	<span class="g">gos.Exec</span>.Run(<span class="s">&quot;scp app&quot;</span>, host + <span class="s">&quot;:/srv/&quot;</span>)
+</span><span class="l">})
+</span></code></pre></article>
+<article class="card" data-lang="bash"><h3>bash<span class="n">10 lines</span></h3><pre><code><span class="l"><span class="c">#!/usr/bin/env bash</span>
+</span><span class="l"><span class="k">set</span> -euo pipefail
+</span><span class="l">
+</span><span class="l">go build -o app .
+</span><span class="l">
+</span><span class="l">pids=()
+</span><span class="l"><span class="k">for</span> host <span class="k">in</span> web1 web2 web3; <span class="k">do</span>
+</span><span class="l">  scp app <span class="s">&quot;$host:/srv/&quot;</span> &amp;
+</span><span class="l">  pids+=(<span class="v">$!</span>)
+</span><span class="l"><span class="k">done</span>
+</span><span class="l"><span class="k">for</span> pid <span class="k">in</span> <span class="s">&quot;${pids[@]}&quot;</span>; <span class="k">do</span>
+</span><span class="l">  <span class="k">wait</span> <span class="s">&quot;$pid&quot;</span>
+</span><span class="l"><span class="k">done</span>
+</span></code></pre></article>
+<article class="card" data-lang="python"><h3>Python<span class="n">8 lines</span></h3><pre><code><span class="l"><span class="c">#!/usr/bin/env python3</span>
+</span><span class="l"><span class="k">import</span> subprocess
+</span><span class="l"><span class="k">from</span> concurrent.futures <span class="k">import</span> ThreadPoolExecutor
+</span><span class="l">
+</span><span class="l"><span class="k">def</span> run(*command):
+</span><span class="l">    subprocess.run(command, check=<span class="k">True</span>)
+</span><span class="l">
+</span><span class="l">run(<span class="s">&quot;go&quot;</span>, <span class="s">&quot;build&quot;</span>, <span class="s">&quot;-o&quot;</span>, <span class="s">&quot;app&quot;</span>, <span class="s">&quot;.&quot;</span>)
+</span><span class="l">
+</span><span class="l"><span class="k">with</span> ThreadPoolExecutor() <span class="k">as</span> pool:
+</span><span class="l">    hosts = [<span class="s">&quot;web1&quot;</span>, <span class="s">&quot;web2&quot;</span>, <span class="s">&quot;web3&quot;</span>]
+</span><span class="l">    list(pool.map(<span class="k">lambda</span> host: run(<span class="s">&quot;scp&quot;</span>, <span class="s">&quot;app&quot;</span>, f<span class="s">&quot;{host}:/srv/&quot;</span>), hosts))
+</span></code></pre></article>
+<article class="card" data-lang="powershell"><h3>PowerShell 7<span class="n">7 lines</span></h3><pre><code><span class="l">go build -o app .
+</span><span class="l"><span class="k">if</span> (<span class="v">$LASTEXITCODE</span>) { <span class="k">exit</span> 1 }
+</span><span class="l">
+</span><span class="l"><span class="v">$failed</span> = <span class="s">&#x27;web1&#x27;</span>, <span class="s">&#x27;web2&#x27;</span>, <span class="s">&#x27;web3&#x27;</span> | ForEach-Object -Parallel {
+</span><span class="l">    scp app <span class="s">&quot;${_}:/srv/&quot;</span> | Out-Null
+</span><span class="l">    <span class="k">if</span> (<span class="v">$LASTEXITCODE</span>) { <span class="v">$_</span> }
+</span><span class="l">}
+</span><span class="l"><span class="k">if</span> (<span class="v">$failed</span>) { <span class="k">throw</span> <span class="s">&quot;copy failed: $failed&quot;</span> }
+</span></code></pre></article>
+<article class="card" data-lang="bat"><h3>bat<span class="n">4 lines</span></h3><pre><code><span class="l">@<span class="k">echo</span> <span class="k">off</span>
+</span><span class="l">go build -o app . || <span class="k">exit</span> /b 1
+</span><span class="l">
+</span><span class="l"><span class="c">rem one by one: waiting for parallel jobs is hard</span>
+</span><span class="l"><span class="k">for</span> <span class="v">%%h</span> <span class="k">in</span> (web1 web2 web3) <span class="k">do</span> (
+</span><span class="l">    scp app <span class="v">%%h</span>:/srv/ || <span class="k">exit</span> /b 1
+</span><span class="l">)
+</span></code></pre></article>
+</div><p class="verdict"><b>Best fit</b> gos: parallel copies, and a failure stops the script with its line number, without extra code.</p></section>
+<section id="backup"><h2><span>2</span>Back up a folder, keep the last 7</h2><p class="task">Make a dated archive of a folder, then delete all but the newest seven.</p><div class="grid"><article class="card" data-lang="gos"><h3>gos<span class="n">8 lines</span></h3><pre><code><span class="l"><span class="c">#!/usr/bin/env gos</span>
+</span><span class="l">
+</span><span class="l">today := time.Now().Format(<span class="s">&quot;2006-01-02&quot;</span>)
+</span><span class="l">os.MkdirAll(<span class="s">&quot;backups&quot;</span>, 0755)
+</span><span class="l"><span class="g">gos.Exec</span>.Run(<span class="s">&quot;tar -czf&quot;</span>, <span class="s">&quot;backups/site-&quot;</span> + today + <span class="s">&quot;.tar.gz&quot;</span>, <span class="s">&quot;site&quot;</span>)
+</span><span class="l">
+</span><span class="l">backups := <span class="g">gos.File</span>.Find(<span class="s">&quot;backups/site-*.tar.gz&quot;</span>) <span class="c">// oldest first</span>
+</span><span class="l"><span class="k">for</span> <span class="k">len</span>(backups) &gt; 7 {
+</span><span class="l">	os.Remove(backups[0])
+</span><span class="l">	backups = backups[1:]
+</span><span class="l">}
+</span></code></pre></article>
+<article class="card" data-lang="bash"><h3>bash<span class="n">4 lines</span></h3><pre><code><span class="l"><span class="c">#!/usr/bin/env bash</span>
+</span><span class="l"><span class="k">set</span> -euo pipefail
+</span><span class="l">
+</span><span class="l">mkdir -p backups
+</span><span class="l">tar -czf <span class="s">&quot;backups/site-$(date +%F).tar.gz&quot;</span> site
+</span><span class="l">
+</span><span class="l">ls backups/site-*.tar.gz | sort -r | tail -n +8 | xargs -r <span class="k">rm</span> --
+</span></code></pre></article>
+<article class="card" data-lang="python"><h3>Python<span class="n">9 lines</span></h3><pre><code><span class="l"><span class="c">#!/usr/bin/env python3</span>
+</span><span class="l"><span class="k">import</span> tarfile
+</span><span class="l"><span class="k">from</span> datetime <span class="k">import</span> date
+</span><span class="l"><span class="k">from</span> pathlib <span class="k">import</span> Path
+</span><span class="l">
+</span><span class="l">backups = Path(<span class="s">&quot;backups&quot;</span>)
+</span><span class="l">backups.mkdir(exist_ok=<span class="k">True</span>)
+</span><span class="l"><span class="k">with</span> tarfile.open(backups / f<span class="s">&quot;site-{date.today()}.tar.gz&quot;</span>, <span class="s">&quot;w:gz&quot;</span>) <span class="k">as</span> tar:
+</span><span class="l">    tar.add(<span class="s">&quot;site&quot;</span>)
+</span><span class="l">
+</span><span class="l"><span class="k">for</span> old <span class="k">in</span> sorted(backups.glob(<span class="s">&quot;site-*.tar.gz&quot;</span>))[:-7]:
+</span><span class="l">    old.unlink()
+</span></code></pre></article>
+<article class="card" data-lang="powershell"><h3>PowerShell 7<span class="n">8 lines</span></h3><pre><code><span class="l"><span class="v">$today</span> = Get-Date -Format yyyy-MM-dd
+</span><span class="l">New-Item backups -ItemType Directory -Force | Out-Null
+</span><span class="l">tar -czf <span class="s">&quot;backups/site-$today.tar.gz&quot;</span> site
+</span><span class="l"><span class="k">if</span> (<span class="v">$LASTEXITCODE</span>) { <span class="k">exit</span> 1 }
+</span><span class="l">
+</span><span class="l">Get-ChildItem backups/site-*.tar.gz |
+</span><span class="l">    Sort-Object Name -Descending |
+</span><span class="l">    Select-Object -Skip 7 |
+</span><span class="l">    Remove-Item
+</span></code></pre></article>
+<article class="card" data-lang="bat"><h3>bat<span class="n">4 lines</span></h3><pre><code><span class="l">@<span class="k">echo</span> <span class="k">off</span>
+</span><span class="l"><span class="c">rem cmd has no reliable date format, so ask PowerShell</span>
+</span><span class="l"><span class="k">for</span> /f <span class="v">%%d</span> <span class="k">in</span> (<span class="s">&#x27;powershell -NoProfile -Command &quot;Get-Date -Format yyyy-MM-dd&quot;&#x27;</span>) <span class="k">do</span> <span class="k">set</span> today=<span class="v">%%d</span>
+</span><span class="l">
+</span><span class="l"><span class="k">if</span> <span class="k">not</span> <span class="k">exist</span> backups <span class="k">mkdir</span> backups
+</span><span class="l">tar -czf backups\site-<span class="v">%today%</span>.tar.gz site || <span class="k">exit</span> /b 1
+</span><span class="l">
+</span><span class="l"><span class="k">for</span> /f <span class="s">&quot;skip=7&quot;</span> <span class="v">%%f</span> <span class="k">in</span> (<span class="s">&#x27;dir /b /o-n backups\site-*.tar.gz&#x27;</span>) <span class="k">do</span> <span class="k">del</span> backups\<span class="v">%%f</span>
+</span></code></pre></article>
+</div><p class="verdict"><b>Best fit</b> bash or PowerShell: “sort, skip 7, delete” is one pipeline. gos and Python need a loop.</p></section>
+<section id="logs"><h2><span>3</span>Find the busiest visitors in a log</h2><p class="task">Count requests per address in a web server log and show the top five.</p><div class="grid"><article class="card" data-lang="gos"><h3>gos<span class="n">6 lines</span></h3><pre><code><span class="l"><span class="c">#!/usr/bin/env gos</span>
+</span><span class="l">
+</span><span class="l">hits := <span class="g">gos.CountBy</span>(<span class="g">gos.File</span>.Lines(<span class="s">&quot;access.log&quot;</span>), (line <span class="k">string</span>) <span class="k">string</span> =&gt;{
+</span><span class="l">	<span class="k">return</span> strings.Split(line, <span class="s">&quot; &quot;</span>)[0]
+</span><span class="l">})
+</span><span class="l"><span class="k">for</span> _, hit := <span class="k">range</span> hits.Top(5) {
+</span><span class="l">	<span class="g">gos.Terminal</span>.Println(hit.Count, hit.Name)
+</span><span class="l">}
+</span></code></pre></article>
+<article class="card" data-lang="bash"><h3>bash<span class="n">1 line</span></h3><pre><code><span class="l"><span class="c">#!/usr/bin/env bash</span>
+</span><span class="l">awk <span class="s">&#x27;{ print $1 }&#x27;</span> access.log | sort | uniq -c | sort -rn | head -5
+</span></code></pre></article>
+<article class="card" data-lang="python"><h3>Python<span class="n">5 lines</span></h3><pre><code><span class="l"><span class="c">#!/usr/bin/env python3</span>
+</span><span class="l"><span class="k">from</span> collections <span class="k">import</span> Counter
+</span><span class="l">
+</span><span class="l"><span class="k">with</span> open(<span class="s">&quot;access.log&quot;</span>) <span class="k">as</span> log:
+</span><span class="l">    hits = Counter(line.split(<span class="s">&quot; &quot;</span>)[0] <span class="k">for</span> line <span class="k">in</span> log)
+</span><span class="l">
+</span><span class="l"><span class="k">for</span> ip, count <span class="k">in</span> hits.most_common(5):
+</span><span class="l">    <span class="k">print</span>(count, ip)
+</span></code></pre></article>
+<article class="card" data-lang="powershell"><h3>PowerShell 7<span class="n">5 lines</span></h3><pre><code><span class="l">Get-Content access.log |
+</span><span class="l">    ForEach-Object { <span class="v">$_</span>.Split(<span class="s">&#x27; &#x27;</span>)[0] } |
+</span><span class="l">    Group-Object |
+</span><span class="l">    Sort-Object Count -Descending |
+</span><span class="l">    Select-Object -First 5 Count, Name
+</span></code></pre></article>
+<article class="card" data-lang="bat"><h3>bat</h3><p class="none">No practical way. Batch files can’t count by key, so you would call PowerShell.</p></article>
+</div><p class="verdict"><b>Best fit</b> bash: one line, hard to beat. Python’s <code>Counter</code> and gos’s <code>CountBy</code> are longer, but easier to read.</p></section>
+<section id="api"><h2><span>4</span>Read a web API</h2><p class="task">Fetch a list of users as JSON and print the active ones.</p><div class="grid"><article class="card" data-lang="gos"><h3>gos<span class="n">6 lines</span></h3><pre><code><span class="l"><span class="c">#!/usr/bin/env gos</span>
+</span><span class="l">
+</span><span class="l">users := <span class="g">gos.JSON</span>.Parse(<span class="g">gos.HTTP</span>.Get(<span class="s">&quot;https://api.example.com/users&quot;</span>))
+</span><span class="l">
+</span><span class="l"><span class="k">for</span> _, user := <span class="k">range</span> users.List() {
+</span><span class="l">	<span class="k">if</span> user.Get(<span class="s">&quot;active&quot;</span>).Bool() {
+</span><span class="l">		<span class="g">gos.Terminal</span>.Println(user.Get(<span class="s">&quot;name&quot;</span>), user.Get(<span class="s">&quot;email&quot;</span>))
+</span><span class="l">	}
+</span><span class="l">}
+</span></code></pre></article>
+<article class="card" data-lang="bash"><h3>bash<span class="n">3 lines</span></h3><pre><code><span class="l"><span class="c">#!/usr/bin/env bash</span>
+</span><span class="l"><span class="k">set</span> -euo pipefail
+</span><span class="l">
+</span><span class="l">curl -fsS https://api.example.com/users |
+</span><span class="l">  jq -r <span class="s">&#x27;.[] | select(.active) | &quot;\(.name) \(.email)&quot;&#x27;</span>
+</span></code></pre></article>
+<article class="card" data-lang="python"><h3>Python<span class="n">7 lines</span></h3><pre><code><span class="l"><span class="c">#!/usr/bin/env python3</span>
+</span><span class="l"><span class="k">import</span> json
+</span><span class="l"><span class="k">from</span> urllib.request <span class="k">import</span> urlopen
+</span><span class="l">
+</span><span class="l"><span class="k">with</span> urlopen(<span class="s">&quot;https://api.example.com/users&quot;</span>, timeout=60) <span class="k">as</span> response:
+</span><span class="l">    users = json.load(response)
+</span><span class="l">
+</span><span class="l"><span class="k">for</span> user <span class="k">in</span> users:
+</span><span class="l">    <span class="k">if</span> user[<span class="s">&quot;active&quot;</span>]:
+</span><span class="l">        <span class="k">print</span>(user[<span class="s">&quot;name&quot;</span>], user[<span class="s">&quot;email&quot;</span>])
+</span></code></pre></article>
+<article class="card" data-lang="powershell"><h3>PowerShell 7<span class="n">4 lines</span></h3><pre><code><span class="l"><span class="v">$users</span> = Invoke-RestMethod https://api.example.com/users
+</span><span class="l">
+</span><span class="l"><span class="v">$users</span> | Where-Object active | ForEach-Object {
+</span><span class="l">    <span class="s">&quot;$($_.name) $($_.email)&quot;</span>
+</span><span class="l">}
+</span></code></pre></article>
+<article class="card" data-lang="bat"><h3>bat</h3><p class="none">No practical way. It can download with <code>curl</code>, but it can’t read JSON.</p></article>
+</div><p class="verdict"><b>Best fit</b> PowerShell: JSON becomes objects by itself. gos and Python are close, with nothing to install. bash needs <code>jq</code>.</p></section>
+<section id="photos"><h2><span>5</span>Convert a folder of photos</h2><p class="task">Shrink every photo with ImageMagick, several at a time, also when names have spaces.</p><div class="grid"><article class="card" data-lang="gos"><h3>gos<span class="n">4 lines</span></h3><pre><code><span class="l"><span class="c">#!/usr/bin/env gos</span>
+</span><span class="l">
+</span><span class="l"><span class="g">gos.ForEach</span>(<span class="g">gos.File</span>.Find(<span class="s">&quot;photos/*.jpg&quot;</span>), (photo <span class="k">string</span>)=&gt;{
+</span><span class="l">	small := strings.TrimSuffix(photo, <span class="s">&quot;.jpg&quot;</span>) + <span class="s">&quot;.webp&quot;</span>
+</span><span class="l">	<span class="g">gos.Exec</span>.Run(<span class="s">&quot;magick&quot;</span>, photo, <span class="s">&quot;-resize&quot;</span>, <span class="s">&quot;1200x&quot;</span>, small)
+</span><span class="l">})
+</span></code></pre></article>
+<article class="card" data-lang="bash"><h3>bash<span class="n">4 lines</span></h3><pre><code><span class="l"><span class="c">#!/usr/bin/env bash</span>
+</span><span class="l"><span class="k">set</span> -euo pipefail
+</span><span class="l">
+</span><span class="l">printf <span class="s">&#x27;%s\0&#x27;</span> photos/*.jpg |
+</span><span class="l">  xargs -0 -P 8 -I{} sh -c \
+</span><span class="l">    <span class="s">&#x27;magick &quot;$1&quot; -resize 1200x &quot;${1%.jpg}.webp&quot;&#x27;</span> _ {}
+</span></code></pre></article>
+<article class="card" data-lang="python"><h3>Python<span class="n">8 lines</span></h3><pre><code><span class="l"><span class="c">#!/usr/bin/env python3</span>
+</span><span class="l"><span class="k">import</span> subprocess
+</span><span class="l"><span class="k">from</span> concurrent.futures <span class="k">import</span> ThreadPoolExecutor
+</span><span class="l"><span class="k">from</span> pathlib <span class="k">import</span> Path
+</span><span class="l">
+</span><span class="l"><span class="k">def</span> shrink(photo):
+</span><span class="l">    small = photo.with_suffix(<span class="s">&quot;.webp&quot;</span>)
+</span><span class="l">    subprocess.run([<span class="s">&quot;magick&quot;</span>, photo, <span class="s">&quot;-resize&quot;</span>, <span class="s">&quot;1200x&quot;</span>, small], check=<span class="k">True</span>)
+</span><span class="l">
+</span><span class="l"><span class="k">with</span> ThreadPoolExecutor(8) <span class="k">as</span> pool:
+</span><span class="l">    list(pool.map(shrink, Path(<span class="s">&quot;photos&quot;</span>).glob(<span class="s">&quot;*.jpg&quot;</span>)))
+</span></code></pre></article>
+<article class="card" data-lang="powershell"><h3>PowerShell 7<span class="n">4 lines</span></h3><pre><code><span class="l">Get-ChildItem photos/*.jpg | ForEach-Object -ThrottleLimit 8 -Parallel {
+</span><span class="l">    <span class="v">$small</span> = [IO.Path]::ChangeExtension(<span class="v">$_</span>.FullName, <span class="s">&#x27;webp&#x27;</span>)
+</span><span class="l">    magick <span class="v">$_</span>.FullName -resize 1200x <span class="v">$small</span>
+</span><span class="l">}
+</span></code></pre></article>
+<article class="card" data-lang="bat"><h3>bat<span class="n">3 lines</span></h3><pre><code><span class="l">@<span class="k">echo</span> <span class="k">off</span>
+</span><span class="l"><span class="c">rem one by one</span>
+</span><span class="l"><span class="k">for</span> <span class="v">%%f</span> <span class="k">in</span> (photos\*.jpg) <span class="k">do</span> (
+</span><span class="l">    magick <span class="s">&quot;%%f&quot;</span> -resize 1200x <span class="s">&quot;%%~dpnf.webp&quot;</span> || <span class="k">exit</span> /b 1
+</span><span class="l">)
+</span></code></pre></article>
+</div><p class="verdict"><b>Best fit</b> gos: it reads like the task. PowerShell is as short, but doesn’t stop if a photo fails. The bash version is safe but cryptic.</p></section>
+<section id="health"><h2><span>6</span>Check that websites are up</h2><p class="task">Try each site, print the ones that are down, and exit with an error so a scheduler notices.</p><div class="grid"><article class="card" data-lang="gos"><h3>gos<span class="n">11 lines</span></h3><pre><code><span class="l"><span class="c">#!/usr/bin/env gos</span>
+</span><span class="l">
+</span><span class="l">sites := [<span class="s">&quot;https://example.com&quot;</span>, <span class="s">&quot;https://example.org&quot;</span>]
+</span><span class="l"><span class="k">var</span> down atomic.Int32
+</span><span class="l">
+</span><span class="l"><span class="g">gos.ForEach</span>(sites, (site <span class="k">string</span>)=&gt;{
+</span><span class="l">	<span class="k">if</span> <span class="g">gos.HTTP</span>.GetCatchErr(site).Err != <span class="k">nil</span> {
+</span><span class="l">		<span class="g">gos.Terminal</span>.Println(<span class="s">&quot;DOWN&quot;</span>, site)
+</span><span class="l">		down.Add(1)
+</span><span class="l">	}
+</span><span class="l">})
+</span><span class="l">
+</span><span class="l"><span class="k">if</span> down.Load() &gt; 0 {
+</span><span class="l">	os.Exit(1)
+</span><span class="l">}
+</span></code></pre></article>
+<article class="card" data-lang="bash"><h3>bash<span class="n">9 lines</span></h3><pre><code><span class="l"><span class="c">#!/usr/bin/env bash</span>
+</span><span class="l">sites=(https://example.com https://example.org)
+</span><span class="l">down=0
+</span><span class="l">
+</span><span class="l"><span class="k">for</span> site <span class="k">in</span> <span class="s">&quot;${sites[@]}&quot;</span>; <span class="k">do</span>
+</span><span class="l">  <span class="k">if</span> ! curl -fsL -m 10 -o /dev/null <span class="s">&quot;$site&quot;</span>; <span class="k">then</span>
+</span><span class="l">    <span class="k">echo</span> <span class="s">&quot;DOWN $site&quot;</span>
+</span><span class="l">    down=1
+</span><span class="l">  <span class="k">fi</span>
+</span><span class="l"><span class="k">done</span>
+</span><span class="l">
+</span><span class="l"><span class="k">exit</span> <span class="v">$down</span>
+</span></code></pre></article>
+<article class="card" data-lang="python"><h3>Python<span class="n">14 lines</span></h3><pre><code><span class="l"><span class="c">#!/usr/bin/env python3</span>
+</span><span class="l"><span class="k">import</span> sys
+</span><span class="l"><span class="k">from</span> concurrent.futures <span class="k">import</span> ThreadPoolExecutor
+</span><span class="l"><span class="k">from</span> urllib.request <span class="k">import</span> urlopen
+</span><span class="l">
+</span><span class="l">sites = [<span class="s">&quot;https://example.com&quot;</span>, <span class="s">&quot;https://example.org&quot;</span>]
+</span><span class="l">
+</span><span class="l"><span class="k">def</span> is_up(site):
+</span><span class="l">    <span class="k">try</span>:
+</span><span class="l">        <span class="k">with</span> urlopen(site, timeout=10):
+</span><span class="l">            <span class="k">return</span> <span class="k">True</span>
+</span><span class="l">    <span class="k">except</span> OSError:
+</span><span class="l">        <span class="k">print</span>(<span class="s">&quot;DOWN&quot;</span>, site)
+</span><span class="l">        <span class="k">return</span> <span class="k">False</span>
+</span><span class="l">
+</span><span class="l"><span class="k">with</span> ThreadPoolExecutor() <span class="k">as</span> pool:
+</span><span class="l">    results = list(pool.map(is_up, sites))
+</span><span class="l">sys.exit(0 <span class="k">if</span> all(results) <span class="k">else</span> 1)
+</span></code></pre></article>
+<article class="card" data-lang="powershell"><h3>PowerShell 7<span class="n">11 lines</span></h3><pre><code><span class="l"><span class="v">$sites</span> = <span class="s">&#x27;https://example.com&#x27;</span>, <span class="s">&#x27;https://example.org&#x27;</span>
+</span><span class="l"><span class="v">$down</span> = 0
+</span><span class="l">
+</span><span class="l"><span class="k">foreach</span> (<span class="v">$site</span> <span class="k">in</span> <span class="v">$sites</span>) {
+</span><span class="l">    <span class="k">try</span> {
+</span><span class="l">        Invoke-WebRequest <span class="v">$site</span> -TimeoutSec 10 | Out-Null
+</span><span class="l">    } <span class="k">catch</span> {
+</span><span class="l">        <span class="s">&quot;DOWN $site&quot;</span>
+</span><span class="l">        <span class="v">$down</span> = 1
+</span><span class="l">    }
+</span><span class="l">}
+</span><span class="l">
+</span><span class="l"><span class="k">exit</span> <span class="v">$down</span>
+</span></code></pre></article>
+<article class="card" data-lang="bat"><h3>bat<span class="n">8 lines</span></h3><pre><code><span class="l">@<span class="k">echo</span> <span class="k">off</span>
+</span><span class="l"><span class="k">set</span> down=0
+</span><span class="l">
+</span><span class="l"><span class="k">for</span> <span class="v">%%s</span> <span class="k">in</span> (https://example.com https://example.org) <span class="k">do</span> (
+</span><span class="l">    curl -fsL -m 10 -o nul <span class="v">%%s</span> || (
+</span><span class="l">        <span class="k">echo</span> DOWN <span class="v">%%s</span>
+</span><span class="l">        <span class="k">set</span> down=1
+</span><span class="l">    )
+</span><span class="l">)
+</span><span class="l">
+</span><span class="l"><span class="k">exit</span> /b <span class="v">%down%</span>
+</span></code></pre></article>
+</div><p class="verdict"><b>Best fit</b> bash: <code>curl</code> does the work. gos and Python check all sites at once, which pays off with a long list. gos waits up to a minute for a site, the others 10 seconds.</p></section>
+<section id="config"><h2><span>7</span>Change a value in a JSON file</h2><p class="task">Set the version in <code>config.json</code> to the one given on the command line.</p><div class="grid"><article class="card" data-lang="gos"><h3>gos<span class="n">3 lines</span></h3><pre><code><span class="l"><span class="c">#!/usr/bin/env gos</span>
+</span><span class="l">
+</span><span class="l">config := <span class="g">gos.JSON</span>.Parse(<span class="g">gos.File</span>.Read(<span class="s">&quot;config.json&quot;</span>))
+</span><span class="l">
+</span><span class="l">config.Set(<span class="s">&quot;version&quot;</span>, <span class="g">gos.GetArgs</span>(1))
+</span><span class="l"><span class="g">gos.File</span>.Write(<span class="s">&quot;config.json&quot;</span>, <span class="g">gos.JSON</span>.Format(config) + <span class="s">&quot;\n&quot;</span>)
+</span></code></pre></article>
+<article class="card" data-lang="bash"><h3>bash<span class="n">3 lines</span></h3><pre><code><span class="l"><span class="c">#!/usr/bin/env bash</span>
+</span><span class="l"><span class="k">set</span> -euo pipefail
+</span><span class="l">
+</span><span class="l">jq --arg version <span class="s">&quot;$1&quot;</span> <span class="s">&#x27;.version = $version&#x27;</span> config.json &gt; config.tmp
+</span><span class="l"><span class="k">mv</span> config.tmp config.json
+</span></code></pre></article>
+<article class="card" data-lang="python"><h3>Python<span class="n">7 lines</span></h3><pre><code><span class="l"><span class="c">#!/usr/bin/env python3</span>
+</span><span class="l"><span class="k">import</span> json
+</span><span class="l"><span class="k">import</span> sys
+</span><span class="l"><span class="k">from</span> pathlib <span class="k">import</span> Path
+</span><span class="l">
+</span><span class="l">path = Path(<span class="s">&quot;config.json&quot;</span>)
+</span><span class="l">config = json.loads(path.read_text())
+</span><span class="l">
+</span><span class="l">config[<span class="s">&quot;version&quot;</span>] = sys.argv[1]
+</span><span class="l">path.write_text(json.dumps(config, indent=2) + <span class="s">&quot;\n&quot;</span>)
+</span></code></pre></article>
+<article class="card" data-lang="powershell"><h3>PowerShell 7<span class="n">4 lines</span></h3><pre><code><span class="l"><span class="k">param</span>(<span class="v">$Version</span>)
+</span><span class="l">
+</span><span class="l"><span class="v">$config</span> = Get-Content config.json -Raw | ConvertFrom-Json
+</span><span class="l">
+</span><span class="l"><span class="v">$config</span>.version = <span class="v">$Version</span>
+</span><span class="l"><span class="v">$config</span> | ConvertTo-Json -Depth 100 | Set-Content config.json
+</span></code></pre></article>
+<article class="card" data-lang="bat"><h3>bat</h3><p class="none">No practical way. Batch files can’t read or write JSON.</p></article>
+</div><p class="verdict"><b>Best fit</b> gos or Python: JSON is built in. bash is as short, but needs <code>jq</code>. All of them keep the order of the keys.</p></section>
+<section id="ship"><h2><span>8</span>Give the script to someone else</h2><p class="task">Hand over a tool that runs on a machine where nothing is installed.</p><div class="grid"><article class="card" data-lang="gos"><h3>gos<span class="n">3 lines</span></h3><pre><code><span class="l"><span class="c"># one file, needs nothing</span>
+</span><span class="l"><span class="g">gos</span> build report.gos
+</span><span class="l">
+</span><span class="l"><span class="c"># for other systems</span>
+</span><span class="l">GOOS=windows <span class="g">gos</span> build report.gos
+</span><span class="l">GOOS=darwin <span class="g">gos</span> build report.gos
+</span></code></pre></article>
+<article class="card" data-lang="bash"><h3>bash<span class="n">1 line</span></h3><pre><code><span class="l"><span class="c"># copy the script</span>
+</span><span class="l">scp report.sh server:
+</span><span class="l">
+</span><span class="l"><span class="c"># the other machine needs bash and</span>
+</span><span class="l"><span class="c"># every program the script calls</span>
+</span></code></pre></article>
+<article class="card" data-lang="python"><h3>Python<span class="n">2 lines</span></h3><pre><code><span class="l"><span class="c"># an extra tool makes one file</span>
+</span><span class="l">pip install pyinstaller
+</span><span class="l">pyinstaller --onefile report.py
+</span><span class="l">
+</span><span class="l"><span class="c"># only for the system it runs on:</span>
+</span><span class="l"><span class="c"># repeat on Windows and macOS</span>
+</span></code></pre></article>
+<article class="card" data-lang="powershell"><h3>PowerShell 7<span class="n">1 line</span></h3><pre><code><span class="l"><span class="c"># copy the script</span>
+</span><span class="l">scp report.ps1 server:
+</span><span class="l">
+</span><span class="l"><span class="c"># the other machine needs</span>
+</span><span class="l"><span class="c"># PowerShell 7</span>
+</span></code></pre></article>
+<article class="card" data-lang="bat"><h3>bat<span class="n">1 line</span></h3><pre><code><span class="l"><span class="c">rem copy the script</span>
+</span><span class="l"><span class="k">copy</span> report.bat \\server\tools\
+</span><span class="l">
+</span><span class="l"><span class="c">rem Windows only</span>
+</span></code></pre></article>
+</div><p class="verdict"><b>Best fit</b> gos: one command gives one file, for Windows, macOS or Linux, from any of them.</p></section>
+
+<section id="overall"><h2>Beyond the code</h2><p class="task">What you notice once a script is in daily use.</p>
+<div class="scroll" tabindex="0"><table><thead><tr><td></td><th scope="col">gos</th><th scope="col">bash</th><th scope="col">Python</th><th scope="col">PowerShell 7</th><th scope="col">bat</th></tr></thead><tbody><tr><th scope="row">Stops when a command fails</th><td>By default</td><td>With <code>set -e</code>, with gaps</td><td>With <code>check=True</code></td><td>Needs a check per command</td><td>Needs a check per command</td></tr><tr><th scope="row">Finds typos before running</th><td>Yes, it is compiled</td><td>No</td><td>Syntax only</td><td>Syntax only</td><td>No</td></tr><tr><th scope="row">Work in parallel</th><td><code>gos.ForEach</code></td><td><code>&amp;</code> and <code>wait</code>, or <code>xargs -P</code></td><td>Thread pools</td><td><code>-Parallel</code></td><td>No practical way</td></tr><tr><th scope="row">JSON</th><td>Built in</td><td>Needs <code>jq</code></td><td>Built in</td><td>Built in</td><td>No</td></tr><tr><th scope="row">Already installed</th><td>No: needs gos and Go</td><td>Most Linux systems; old version on macOS</td><td>Many Linux systems</td><td>No: Windows has the older 5.1</td><td>Every Windows</td></tr><tr><th scope="row">Use a library</th><td>One <code>import</code> line, with the version</td><td>Install a program</td><td><code>pip install</code> first, or <code>uv</code></td><td><code>Install-Module</code> first</td><td>No</td></tr><tr><th scope="row">First start of a new script</th><td>About a second, to compile. Longer the first time gos is used</td><td>Instant</td><td>Fast</td><td>Slower than bash</td><td>Instant</td></tr><tr><th scope="row">Every start after that</th><td>11 ms</td><td>5 ms</td><td>31 ms</td><td>About 630 ms</td><td>Not measured</td></tr><tr><th scope="row">Ready-made libraries and answers online</th><td>Go’s, few for gos itself</td><td>Plenty</td><td>The most</td><td>Plenty, strong on Windows</td><td>Some, mostly old</td></tr></tbody></table></div></section>
+<section id="when"><h2>When to pick something else</h2><p class="task">Use bash for a one-liner, or where you can’t install anything. Use Python when the library you need only exists there. Use gos when a script matters enough that it has to fail loudly, run in parallel, or be handed to someone as one file.</p></section>
+<footer><p>The output in the first three sections is real, from Linux, with folder names removed and a stand-in for <code>scp</code>. The Python library example ran without its installed packages. Start times are the middle of 40 runs of a script that prints one word, on one laptop.</p><p>The gos, bash, Python and PowerShell 7.7 scripts for jobs 1 to 7 were run on Linux and gave the same results, with stand-ins for the servers, websites and ImageMagick. The four batch scripts were run on Windows Server 2025. The other languages’ commands in job 8 were not run. <code>gos build</code> itself was run on Linux, Windows, macOS, FreeBSD, OpenBSD and NetBSD.</p>
+<p>Line counts leave out blank lines, comments and the <code>#!</code> line. Python uses only its standard library.</p></footer></main>
+<script>
+const boxes=[...document.querySelectorAll('.bar input')];
+function show(){
+  const on=boxes.filter(b=>b.checked).map(b=>b.value);
+  document.querySelectorAll('.card').forEach(c=>c.hidden=!on.includes(c.dataset.lang));
+  document.documentElement.style.setProperty('--cols',Math.min(Math.max(on.length,1),3));
+  boxes.forEach(b=>b.disabled=on.length===1&&b.checked);
+}
+boxes.forEach(b=>b.addEventListener('change',show));show();
+</script></body></html>

@@ -1,0 +1,164 @@
+#!/usr/bin/env gos
+
+// Builds the packages of a release into dist/<version>. Run it in this folder:
+//
+//	gos release.gos [yyyy.mm.dd]
+//
+// The version is today's date when it isn't given. Nothing is published.
+
+systems := ["linux", "darwin", "windows", "freebsd", "openbsd", "netbsd"]
+processors := ["amd64", "arm64"]
+
+version := gos.GetArgs(1)
+if version == "" {
+	version = time.Now().Format("2006.01.02")
+}
+released, err := time.Parse("2006.01.02", version)
+if err != nil {
+	fail("the version is a date, such as 2026.01.31")
+}
+if gos.Exec.Run("git status --porcelain") != "" {
+	gos.Terminal.Println("WARNING: the packages will have changes that are not committed")
+}
+
+gos.Terminal.Println("testing")
+gos.Exec.Interactive("go test -count=1 .")
+
+folder := filepath.Join("dist", version)
+check(os.RemoveAll(folder))
+check(os.MkdirAll(folder, 0755))
+
+// what every package has next to the program
+extras := ["readme.md", "license"]
+samples := gos.File.Find("samples/*/*.gos")
+
+os.Setenv("CGO_ENABLED", "0")
+for _, system := range systems {
+	for _, processor := range processors {
+		name := "gos_" + version + "_" + system + "_" + processor
+		gos.Terminal.Println("building", name)
+
+		program := "gos"
+		if system == "windows" {
+			program = "gos.exe"
+		}
+		binary := filepath.Join(folder, program)
+		os.Setenv("GOOS", system)
+		os.Setenv("GOARCH", processor)
+		gos.Exec.Run("go build -trimpath -o", binary, "-ldflags", "-s -w -X main.version=" + version, ".")
+
+		files := []packed{{program, []byte(gos.File.Read(binary)), 0755}}
+		for _, path := range slices.Concat(extras, samples) {
+			mode := fs.FileMode(0644)
+			if strings.HasSuffix(path, ".gos") {
+				mode = 0755
+			}
+			files = append(files, packed{filepath.ToSlash(path), []byte(gos.File.Read(path)), mode})
+		}
+		if system == "windows" {
+			writeZip(filepath.Join(folder, name + ".zip"), files)
+		} else {
+			writeTarGz(filepath.Join(folder, name + ".tar.gz"), files)
+		}
+		check(os.Remove(binary))
+	}
+}
+
+gos.Terminal.Println("building the VS Code extension")
+writeExtension(filepath.Join(folder, "gos-vscode_" + version + ".vsix"))
+
+for _, path := range gos.File.Find(filepath.Join(folder, "gos*")) {
+	sum := sha256.Sum256([]byte(gos.File.Read(path)))
+	gos.File.Append(filepath.Join(folder, "checksums.txt"), fmt.Sprintf("%x  %s\n", sum, filepath.Base(path)))
+}
+gos.Terminal.Println("done:", folder)
+
+type packed struct {
+	name string
+	data []byte
+	mode fs.FileMode
+}
+
+func writeZip(path string, files []packed) {
+	var data bytes.Buffer
+	archive := zip.NewWriter(&data)
+	for _, file := range files {
+		header := &zip.FileHeader{Name: file.name, Method: zip.Deflate, Modified: released}
+		header.SetMode(file.mode)
+		entry, err := archive.CreateHeader(header)
+		check(err)
+		_, err = entry.Write(file.data)
+		check(err)
+	}
+	check(archive.Close())
+	gos.File.Write(path, data.String())
+}
+
+func writeTarGz(path string, files []packed) {
+	var data bytes.Buffer
+	compressed := gzip.NewWriter(&data)
+	archive := tar.NewWriter(compressed)
+	for _, file := range files {
+		check(archive.WriteHeader(&tar.Header{
+			Name: file.name, Mode: int64(file.mode), Size: int64(len(file.data)), ModTime: released,
+		}))
+		_, err := archive.Write(file.data)
+		check(err)
+	}
+	check(archive.Close())
+	check(compressed.Close())
+	gos.File.Write(path, data.String())
+}
+
+// writeExtension packs editors/vscode the way VS Code installs it.
+func writeExtension(path string) {
+	// VS Code wants 2026.1.5, not 2026.01.05
+	extensionVersion := released.Format("2006.1.2")
+	about := gos.JSON.Parse(gos.File.Read("editors/vscode/package.json"))
+	about.Set("version", extensionVersion)
+
+	manifest := `<?xml version="1.0" encoding="utf-8"?>
+<PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011">
+  <Metadata>
+    <Identity Language="en-US" Id="` + about.Get("name").String() + `" Version="` + extensionVersion + `" Publisher="` + about.Get("publisher").String() + `"/>
+    <DisplayName>` + about.Get("displayName").String() + `</DisplayName>
+    <Description xml:space="preserve">` + about.Get("description").String() + `</Description>
+    <Categories>Programming Languages</Categories>
+    <Properties>
+      <Property Id="Microsoft.VisualStudio.Code.Engine" Value="` + about.Get("engines", "vscode").String() + `"/>
+    </Properties>
+  </Metadata>
+  <Installation>
+    <InstallationTarget Id="Microsoft.VisualStudio.Code"/>
+  </Installation>
+  <Dependencies/>
+  <Assets>
+    <Asset Type="Microsoft.VisualStudio.Code.Manifest" Path="extension/package.json" Addressable="true"/>
+    <Asset Type="Microsoft.VisualStudio.Services.Content.Details" Path="extension/readme.md" Addressable="true"/>
+  </Assets>
+</PackageManifest>
+`
+	types := `<?xml version="1.0" encoding="utf-8"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension=".json" ContentType="application/json"/><Default Extension=".js" ContentType="application/javascript"/><Default Extension=".md" ContentType="text/markdown"/><Default Extension=".vsixmanifest" ContentType="text/xml"/></Types>
+`
+	files := []packed{{"extension.vsixmanifest", []byte(manifest), 0644}, {"[Content_Types].xml", []byte(types), 0644}}
+	for _, file := range gos.File.Find("editors/vscode/*") {
+		data := gos.File.Read(file)
+		if filepath.Base(file) == "package.json" {
+			data = gos.JSON.Format(about) + "\n"
+		}
+		files = append(files, packed{"extension/" + filepath.Base(file), []byte(data), 0644})
+	}
+	writeZip(path, files)
+}
+
+func check(err error) {
+	if err != nil {
+		fail(err.Error())
+	}
+}
+
+func fail(message string) {
+	fmt.Fprintln(os.Stderr, message)
+	os.Exit(1)
+}

@@ -1,0 +1,28 @@
+#!/usr/bin/env gos
+
+// no func main: the script runs from top to bottom
+
+name := "gos"
+folders := ["samples/01", "samples/02", "samples/03"]
+
+func title(text string) string {
+	return "== " + text + " (" + name + ") ==" // functions see the script's variables
+}
+
+gos.Terminal.Println(title("in parallel"))
+gos.ForEach(folders, (folder string)=>{
+	gos.Terminal.Println(folder, len(gos.File.Find(folder + "/*.gos")))
+})
+
+gos.Terminal.Println(title("handle a failure"))
+result := gos.Exec.RunCatchErr("go nonsense")
+if result.Err != nil {
+	gos.Terminal.Println("failed with exit code", result.ExitCode)
+}
+
+gos.Terminal.Println(title("pipes, without a shell"))
+gos.Terminal.Printf("%s", gos.Exec.Pipe("go env").Pipe("go version").Run())
+
+gos.Terminal.Println(title("stop on a failure"))
+gos.Exec.Run("go nonsense")
+gos.Terminal.Println("never gets here")
