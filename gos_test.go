@@ -684,3 +684,55 @@ func TestEditorCompletions(t *testing.T) {
 		expect(group, names)
 	}
 }
+
+func TestLocalModuleImports(t *testing.T) {
+	folder := t.TempDir()
+	write := func(file, text string) {
+		t.Helper()
+		path := filepath.Join(folder, file)
+		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(text), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("tools/go.mod", "module example.com/tools // shared\n\ngo 1.24\n")
+	write("tools/vm/vm.go", "package vm\n\nconst Name = \"one\"\n")
+	script := filepath.Join(folder, "scripts/test.gos")
+	write("scripts/test.gos", "")
+	source := []byte(`import "example.com/tools/vm@../tools"
+fmt.Println(vm.Name)`)
+	cache := t.TempDir()
+	run := func() string {
+		t.Helper()
+		binary, err := buildScript(cache, script, source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, err := exec.Command(binary).CombinedOutput()
+		if err != nil {
+			t.Fatalf("%v: %s", err, out)
+		}
+		return string(out)
+	}
+	if got := run(); got != "one\n" {
+		t.Fatalf("got %q", got)
+	}
+	// a change in the module builds the script again
+	write("tools/vm/vm.go", "package vm\n\nconst Name = \"two\"\n")
+	if got := run(); got != "two\n" {
+		t.Fatalf("after the module changed, got %q", got)
+	}
+
+	for source, want := range map[string]string{
+		`import "example.com/other/vm@../tools"
+fmt.Println(vm.Name)`: "the module in",
+		`import "example.com/tools/vm@../nowhere"
+fmt.Println(vm.Name)`: "nowhere",
+	} {
+		if _, err := buildScript(t.TempDir(), script, []byte(source)); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: got error %v, want %q", source, err, want)
+		}
+	}
+}

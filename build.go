@@ -23,7 +23,7 @@ var embeddedFramework embed.FS
 const unusedAfter = 30 * 24 * time.Hour
 
 // buildScript returns the script's binary, building it only when the script,
-// its path or gos itself changed since the last run.
+// its path, a local module it imports or gos itself changed since the last run.
 func buildScript(cacheFolder string, name string, script []byte) (string, error) {
 	key, err := cacheKey(name, script)
 	if err != nil {
@@ -136,6 +136,11 @@ func compile(folder string, program program, build goBuild) error {
 	if _, err := goCommand(folder, hostEnv(), "mod", "init", "gos-build"); err != nil {
 		return err
 	}
+	for _, module := range program.locals {
+		if _, err := goCommand(folder, hostEnv(), "mod", "edit", "-require="+module.path+"@v0.0.0", "-replace="+module.path+"="+module.folder); err != nil {
+			return err
+		}
+	}
 	if len(program.versions) > 0 {
 		if _, err := goCommand(folder, hostEnv(), append([]string{"get"}, program.versions...)...); err != nil {
 			return err
@@ -182,6 +187,16 @@ func cacheKey(name string, script []byte) (string, error) {
 
 	add([]byte(name))
 	add(script)
+	locals, localErr := localImports(name, script)
+	if localErr != nil {
+		return "", localErr
+	}
+	for _, module := range locals {
+		add([]byte(module.path + "=" + module.folder))
+		if err := hashFolder(hash, module.folder); err != nil {
+			return "", err
+		}
+	}
 	add([]byte(runtime.Version() + " " + runtime.GOARCH + " " + os.Getenv("GOFLAGS")))
 	err := fs.WalkDir(embeddedFramework, ".", func(file string, entry fs.DirEntry, err error) error {
 		if err != nil || entry.IsDir() {

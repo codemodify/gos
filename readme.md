@@ -68,6 +68,7 @@ func main() {
 - they work anywhere a value does, also inside each other
 - standard library imports are added for you
 - any Go package works: `import "gopkg.in/yaml.v3@v3.0.1"` downloads it on the first run. Keep the version, or the script may get a newer one on another machine
+- a module on this machine works too: `import "example.com/tools/vm@../tools"` builds with the module in the folder `../tools` (beside the script's folder, or a full path), as it is there. Scripts that share code keep it in such a module; a change in it builds them again
 - below is everything-in-one showcase
 
 ```go

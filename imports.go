@@ -25,10 +25,11 @@ const (
 // program is a script turned into a Go file.
 type program struct {
 	source   []byte
-	wrapper  string   // a second Go file, with the main that Go starts
-	external bool     // it imports modules from outside the standard library
-	versions []string // the path@version of imports that ask for one
-	usesHTTP bool     // only then is gos.HTTP built in: it doubles the binary
+	wrapper  string        // a second Go file, with the main that Go starts
+	external bool          // it imports modules from outside the standard library
+	versions []string      // the path@version of imports that ask for one
+	locals   []localModule // the modules it imports from folders on this machine
+	usesHTTP bool          // only then is gos.HTTP built in: it doubles the binary
 }
 
 // prepareProgram turns a script into a complete Go file: it rewrites the gos
@@ -70,8 +71,17 @@ func prepareProgram(name string, script []byte) (program, error) {
 	var edits []edit
 	for _, spec := range file.Imports {
 		importPath, _ := strconv.Unquote(spec.Path.Value)
-		if withoutVersion, _, ok := strings.Cut(importPath, "@"); ok {
-			result.versions = append(result.versions, importPath)
+		if withoutVersion, version, ok := strings.Cut(importPath, "@"); ok {
+			if isLocal(version) {
+				module, err := findLocalModule(name, withoutVersion, version)
+				if err != nil {
+					return program{}, err
+				}
+				result.locals = addLocal(result.locals, module)
+				result.external = true
+			} else {
+				result.versions = append(result.versions, importPath)
+			}
 			importPath = withoutVersion
 			edits = append(edits, edit{offset(spec.Path.Pos()), offset(spec.Path.End()), strconv.Quote(importPath)})
 		}
