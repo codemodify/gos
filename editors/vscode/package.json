@@ -2,7 +2,7 @@
   "name": "gos",
   "displayName": "gos",
   "description": "Highlighting, errors and completion for gos, Go scripting",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "publisher": "codemodify",
   "repository": {
     "type": "git",
