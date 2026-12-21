@@ -25,19 +25,32 @@ const (
 // program is a script turned into a Go file.
 type program struct {
 	source   []byte
-	wrapper  string        // a second Go file, with the main that Go starts
-	external bool          // it imports modules from outside the standard library
-	versions []string      // the path@version of imports that ask for one
-	locals   []localModule // the modules it imports from folders on this machine
-	usesHTTP bool          // only then is gos.HTTP built in: it doubles the binary
+	wrapper  string          // a second Go file, with the main that Go starts
+	external bool            // it imports modules from outside the standard library
+	versions []string        // the path@version of imports that ask for one
+	local    localCode       // the modules it imports from folders on this machine
+	embedded []string        // the files its //go:embed lines name
+	optional map[string]bool // the parts of gos it uses that are only built in then
+	declared map[string]bool // the names it declares at the top level
+	direct   bool            // it runs from top to bottom, without a func main
 }
+
+// optionalParts are the parts of gos that make a program much bigger, and the
+// files that add them.
+var optionalParts = map[string]string{"HTTP": "http.go", "Archive": "archive.go"}
 
 // prepareProgram turns a script into a complete Go file: it rewrites the gos
 // syntax, and adds the package clause and the imports the script leaves out.
 func prepareProgram(name string, script []byte) (program, error) {
+	return prepare(name, script, nil)
+}
+
+// prepare is prepareProgram, also for the tests of a script: tested is the
+// script then, and nil otherwise.
+func prepare(name string, script []byte, tested *program) (program, error) {
 	src := rewriteSyntax(script)
 
-	direct := !hasMain(src)
+	direct := tested == nil && !hasMain(src)
 	if direct {
 		var err error
 		if src, err = rewriteDirect(name, src); err != nil {
@@ -65,9 +78,26 @@ func prepareProgram(name string, script []byte) (program, error) {
 	}
 	offset := func(pos token.Pos) int { return fset.File(file.Pos()).Offset(pos) }
 
-	var result program
+	result := program{direct: direct, optional: map[string]bool{}, declared: map[string]bool{}}
+	for declared := range file.Scope.Objects {
+		result.declared[declared] = true
+	}
 	used := usedPackages(file)
-	result.usesHTTP = slices.Contains(used["gos"], "HTTP")
+	if tested != nil {
+		for declared := range tested.declared {
+			delete(used, declared)
+		}
+	}
+	for part := range optionalParts {
+		result.optional[part] = slices.Contains(used["gos"], part)
+	}
+	if result.local.work, err = findWork(name, script); err != nil {
+		return program{}, err
+	}
+	if result.embedded, err = embeddedFiles(name, script); err != nil {
+		return program{}, err
+	}
+	importsEmbed := false
 	var edits []edit
 	for _, spec := range file.Imports {
 		importPath, _ := strconv.Unquote(spec.Path.Value)
@@ -77,7 +107,7 @@ func prepareProgram(name string, script []byte) (program, error) {
 				if err != nil {
 					return program{}, err
 				}
-				result.locals = addLocal(result.locals, module)
+				result.local.modules = addLocal(result.local.modules, module)
 				result.external = true
 			} else {
 				result.versions = append(result.versions, importPath)
@@ -88,6 +118,7 @@ func prepareProgram(name string, script []byte) (program, error) {
 		if strings.Contains(strings.Split(importPath, "/")[0], ".") {
 			result.external = true
 		}
+		importsEmbed = importsEmbed || importPath == "embed"
 		if spec.Name != nil {
 			delete(used, spec.Name.Name)
 		} else {
@@ -107,7 +138,9 @@ func prepareProgram(name string, script []byte) (program, error) {
 			}
 		}
 	}
-	result.wrapper = mainWrapper(usesGos, direct)
+	if tested == nil {
+		result.wrapper = mainWrapper(usesGos, direct)
+	}
 	if len(used) > 0 {
 		std, err := findStandardImports(used)
 		if err != nil {
@@ -118,6 +151,9 @@ func prepareProgram(name string, script []byte) (program, error) {
 
 	// all on the package clause's line, so the script's lines keep their numbers
 	var clause strings.Builder
+	if embedLine.Match(script) && !importsEmbed && !slices.Contains(imports, "embed") {
+		clause.WriteString("; import _ \"embed\"") // go asks for it
+	}
 	for _, importPath := range imports {
 		fmt.Fprintf(&clause, "; import %q", importPath)
 	}
@@ -130,13 +166,14 @@ func prepareProgram(name string, script []byte) (program, error) {
 
 // mainWrapper returns the file with the main that Go starts, or "" when the
 // script's own main is enough. With gos, it lets blocks started with
-// gos.Flow.RunParallel finish before the script exits.
+// gos.Flow.RunParallel finish before the script exits, and cleans up.
 func mainWrapper(usesGos, direct bool) string {
+	const imports = "package main\n\nimport (\n\t\"gos-build/gos/exit\"\n\t\"gos-build/gos/flow\"\n)\n\n"
 	switch {
 	case usesGos && direct:
-		return "package main\n\nimport \"gos-build/gos/flow\"\n\nfunc main() { flow.WaitAll() }\n"
+		return imports + "func main() {\n\tdefer exit.Finish()\n\tflow.WaitAll()\n}\n"
 	case usesGos:
-		return "package main\n\nimport \"gos-build/gos/flow\"\n\nfunc main() { " + scriptMain + "(); flow.WaitAll() }\n"
+		return imports + "func main() {\n\tdefer exit.Finish()\n\t" + scriptMain + "()\n\tflow.WaitAll()\n}\n"
 	case direct:
 		return "package main\n\nfunc main() {}\n"
 	}

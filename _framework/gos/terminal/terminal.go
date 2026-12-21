@@ -8,6 +8,8 @@ import (
 type Terminal interface {
 	Println(a ...any)
 	Printf(format string, a ...any)
+	// Eprintln is Println to stderr.
+	Eprintln(a ...any)
 }
 
 type terminal struct{}
@@ -22,4 +24,8 @@ func (thisRef *terminal) Println(a ...any) {
 
 func (thisRef *terminal) Printf(format string, a ...any) {
 	os.Stdout.WriteString(fmt.Sprintf(format, a...))
+}
+
+func (thisRef *terminal) Eprintln(a ...any) {
+	os.Stderr.WriteString(fmt.Sprintln(a...))
 }

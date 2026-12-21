@@ -18,8 +18,8 @@ type Result struct {
 	Err        error
 }
 
-// HTTP has short calls for web requests. They give up after a minute. Get and
-// Post stop the script on a failure, also when the server answers with an
+// HTTP has short calls for web requests. Get and Post give up
+// after a minute, and stop the script on a failure, also when the server answers with an
 // error. Use Go's net/http for anything more.
 type HTTP interface {
 	// Get returns what the server sends for url.
@@ -30,6 +30,13 @@ type HTTP interface {
 	Post(url string, contentType string, body string) string
 	// PostCatchErr is Post, but lets the script handle a failure.
 	PostCatchErr(url string, contentType string, body string) Result
+	// Download writes what the server sends to a file, without keeping it in
+	// memory, and returns its .SHA256, .SHA512 and .Size. It may take as long as
+	// it needs, but gives up after a minute without any data.
+	Download(url string, path string) Download
+	// DownloadCatchErr is Download, but lets the script handle a failure: .Err
+	// and .StatusCode.
+	DownloadCatchErr(url string, path string) Download
 }
 
 type web struct {

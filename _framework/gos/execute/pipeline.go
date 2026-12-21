@@ -2,10 +2,10 @@ package execute
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"strings"
 )
 
@@ -33,18 +33,19 @@ type step struct {
 }
 
 type pipeline struct {
+	how   execute
 	steps []step
 }
 
 func (thisRef *pipeline) Pipe(cmdWithArgs string, args ...string) Pipeline {
 	// a copy: two pipelines may start from the same one
 	steps := append([]step{}, thisRef.steps...)
-	return &pipeline{append(steps, step{cmdWithArgs, args})}
+	return &pipeline{thisRef.how, append(steps, step{cmdWithArgs, args})}
 }
 
 func (thisRef *pipeline) Run() string {
 	result := thisRef.RunCatchErr()
-	stopIfFailed(thisRef.describe(), result)
+	thisRef.how.stopIfFailed(thisRef.describe(), result)
 	return result.Output
 }
 
@@ -55,7 +56,7 @@ func (thisRef *pipeline) RunIgnoreErr() string {
 func (thisRef *pipeline) RunCatchErr() Result {
 	var output bytes.Buffer
 	result, messages := thisRef.run(&output)
-	result.Output = output.String() + messages
+	result.Output, result.Stdout, result.Stderr = output.String()+messages, output.String(), messages
 	return result
 }
 
@@ -77,66 +78,95 @@ func (thisRef *pipeline) writeTo(path string, mode int) {
 	if result.Err == nil {
 		result.Err = err
 	}
-	stopIfFailed(thisRef.describe(), result)
+	thisRef.how.stopIfFailed(thisRef.describe(), result)
 }
 
 // run starts every command, waits for them, and returns the first failure and
-// what the commands wrote to stderr.
+// what the commands wrote to stderr. Stdin and Files are for the first command,
+// the time limit is for all of them together.
 func (thisRef *pipeline) run(output io.Writer) (Result, string) {
-	count := len(thisRef.steps)
-	commands := make([]*exec.Cmd, count)
-	messages := make([]bytes.Buffer, count)
-	for i, step := range thisRef.steps {
-		cmd, err := newCommand(step.cmdWithArgs, step.args)
-		if err != nil {
-			return Result{ExitCode: -1, Err: err}, ""
+	how := thisRef.how
+	log, err := how.openLog()
+	if err != nil {
+		return Result{ExitCode: -1, Err: err}, ""
+	}
+	defer log.Close()
+	if how.limit > 0 {
+		parent := how.ctx
+		if parent == nil {
+			parent = context.Background()
 		}
-		cmd.Stderr = &messages[i]
-		commands[i] = cmd
+		ctx, cancel := context.WithTimeoutCause(parent, how.limit, timeoutError(how.limit))
+		defer cancel()
+		how.ctx, how.limit = ctx, 0
 	}
 
-	var pipes []*os.File
-	closePipes := func() {
-		for _, pipe := range pipes {
-			pipe.Close()
+	count := len(thisRef.steps)
+	commands := make([]*command, count)
+	messages := make([]bytes.Buffer, count)
+	// no command runs yet when this returns early
+	closeAll := func() {
+		for _, command := range commands {
+			if command != nil {
+				command.closePipes()
+				command.cancel()
+			}
 		}
 	}
-	for i := 0; i+1 < count; i++ {
-		reader, writer, err := os.Pipe()
+	for i, step := range thisRef.steps {
+		if i == 1 {
+			how.stdin, how.files = nil, nil
+		}
+		command, err := how.newCommand(step.cmdWithArgs, step.args)
 		if err != nil {
-			closePipes()
+			closeAll()
 			return Result{ExitCode: -1, Err: err}, ""
 		}
-		pipes = append(pipes, reader, writer)
-		commands[i].Stdout = writer
-		commands[i+1].Stdin = reader
+		commands[i] = command
+		defer command.cancel()
 	}
-	commands[count-1].Stdout = output
+	for i, command := range commands {
+		if err := command.writeStderrTo(log.with(&messages[i])); err != nil {
+			closeAll()
+			return Result{ExitCode: -1, Err: err}, ""
+		}
+		if i+1 == count {
+			err = command.writeStdoutTo(log.with(output))
+		} else {
+			err = command.pipeTo(commands[i+1])
+		}
+		if err != nil {
+			closeAll()
+			return Result{ExitCode: -1, Err: err}, ""
+		}
+	}
 
 	result := Result{}
 	fail := func(i int, code int, err error) {
 		if result.Err == nil {
-			result = Result{ExitCode: code, Err: fmt.Errorf("%s: %w", commands[i].Args[0], err)}
+			result = Result{ExitCode: code, Err: fmt.Errorf("%s: %w", commands[i].cmd.Args[0], err)}
 		}
 	}
 
 	started := 0
-	for i, cmd := range commands {
-		if err := cmd.Start(); err != nil {
+	for i, command := range commands {
+		if err := command.start(); err != nil {
 			fail(i, -1, err)
 			break
 		}
 		started++
 	}
-	closePipes() // the commands have their own copies
+	for _, command := range commands[started:] {
+		command.closePipes()
+	}
 
 	var all strings.Builder
-	for i, cmd := range commands[:started] {
-		err := cmd.Wait()
+	for i, command := range commands[:started] {
+		ended := command.waitForOutput()
 		// like head, a command may stop reading early: that's not a failure
-		stoppedEarly := i+1 < started && err != nil && strings.Contains(err.Error(), "broken pipe")
-		if err != nil && !stoppedEarly {
-			fail(i, exitCode(cmd), err)
+		stoppedEarly := i+1 < started && ended.Err != nil && strings.Contains(ended.Err.Error(), "broken pipe")
+		if ended.Err != nil && !stoppedEarly {
+			fail(i, ended.ExitCode, ended.Err)
 		}
 		all.Write(messages[i].Bytes())
 	}

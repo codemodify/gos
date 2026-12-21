@@ -4,14 +4,13 @@ import (
 	"errors"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"gos-build/gos/stop"
 )
 
-// File has short calls for text files. They stop the script on a failure: use
-// Go's os package to handle it yourself.
+// File has short calls for files and folders. They stop the script on a
+// failure: use Go's os package to handle it yourself.
 type File interface {
 	// Read returns the whole file.
 	Read(path string) string
@@ -23,8 +22,31 @@ type File interface {
 	Append(path string, text string)
 	// Exists tells whether there is a file or folder at path.
 	Exists(path string) bool
-	// Find lists the files that match a pattern such as "logs/*.txt".
+	// Find lists the files that match a pattern such as "logs/*.txt". In
+	// "src/**/*.go", ** stands for any number of folders, also none, except
+	// hidden ones such as .git.
 	Find(pattern string) []string
+	// Walk calls fn for root and for everything in it. When fn returns
+	// fs.SkipDir for a folder, what is in it is left out. Any other error stops
+	// the script.
+	Walk(root string, fn func(path string, entry fs.DirEntry) error)
+	// Copy copies a file, with its permissions, over the one that to names.
+	Copy(from string, to string)
+	// CopyDir copies what is in a folder into another one, which is created if
+	// needed. Files that are there already are replaced, other ones stay.
+	CopyDir(from string, to string)
+	// Move renames a file or folder, also to another disk.
+	Move(from string, to string)
+	// Remove removes a file or an empty folder.
+	Remove(path string)
+	// RemoveAll removes a file or a folder with everything in it. It is fine
+	// when there is none.
+	RemoveAll(path string)
+	// MkdirAll creates a folder, and those above it if needed.
+	MkdirAll(path string)
+	// Temp creates an empty folder that is removed when the script ends, also
+	// when it is stopped.
+	Temp() string
 }
 
 type file struct{}
@@ -64,10 +86,4 @@ func (thisRef *file) Exists(path string) bool {
 		stop.IfErr(err)
 	}
 	return err == nil
-}
-
-func (thisRef *file) Find(pattern string) []string {
-	paths, err := filepath.Glob(pattern)
-	stop.IfErr(err)
-	return paths
 }

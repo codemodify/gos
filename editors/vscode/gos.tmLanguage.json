@@ -28,7 +28,7 @@
         },
         {
           "comment": "gos.Flow, gos.Exec, gos.Helpers.Strings and the others",
-          "match": "(?<![\\w.])(gos)(?:(\\.)(Flow|Terminal|Exec|File|JSON|HTTP|Helpers)\\b(?:(\\.)(Strings)\\b)?)?(?=\\.)",
+          "match": "(?<![\\w.])(gos)(?:(\\.)(Flow|Terminal|Exec|File|JSON|HTTP|Archive|Helpers)\\b(?:(\\.)(Strings)\\b)?)?(?=\\.)",
           "captures": {
             "1": { "name": "support.class.gos" },
             "2": { "name": "punctuation.other.period.go" },

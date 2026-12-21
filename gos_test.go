@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -156,12 +157,18 @@ func runScript(t *testing.T, folder, script string, args ...string) (string, int
 	return string(out), cmd.ProcessState.ExitCode()
 }
 
-// expectRun checks a script's output. FILE stands for the script's path.
+// expectRun checks a script's output. FILE stands for the script's path, LAST
+// for the number of its last line.
 func expectRun(t *testing.T, script, want string, wantCode int, args ...string) {
 	t.Helper()
 	folder := t.TempDir()
 	out, code := runScript(t, folder, script, args...)
 	out = strings.ReplaceAll(out, filepath.Join(folder, "test.gos"), "FILE")
+	last := 1 + strings.Count(strings.TrimRight(script, "\n"), "\n")
+	want = strings.ReplaceAll(want, "LAST", fmt.Sprint(last))
+	if runtime.GOOS == "windows" {
+		want = strings.NewReplacer("$PATH", "%PATH%", "no such file or directory", "The system cannot find the file specified.").Replace(want)
+	}
 	if out != want || code != wantCode {
 		t.Errorf("got exit code %d and\n%s\nwant %d and\n%s", code, out, wantCode, want)
 	}

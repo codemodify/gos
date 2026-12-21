@@ -16,6 +16,7 @@ const usage = `Usage: gos <script> [arguments]            run a script
    or: gos - [arguments]                  the same, with arguments
    or: gos build <script> [output]        make a program that runs without gos and Go
    or: gos check <script>                 show the script's errors without running it
+   or: gos test <script> [flags]          run the tests in <script>_test.gos, with the flags of go test
    or: gos version                        show the version of gos`
 
 // version is set by release.gos.
@@ -41,6 +42,15 @@ func main() {
 			}
 			fmt.Println(output)
 			return
+		case "test":
+			if len(args) < 2 {
+				failUsage()
+			}
+			exitCode, err := testScript(cacheFolder, args[1], args[2:])
+			if err != nil {
+				fail(err)
+			}
+			os.Exit(exitCode)
 		case "version":
 			if len(args) != 1 {
 				failUsage()

@@ -1,22 +1,44 @@
 {
   "gos": {
+    "Archive": "Pack and unpack tar and zip files",
     "CountBy": "(items, (item T) string =>{ ... }) List\nCounts the items that share the name the block returns, the biggest first: .Top(5), then .Name and .Count",
+    "ErrTimeout": "The error of a command or a block that took too long: errors.Is(result.Err, gos.ErrTimeout)",
     "Exec": "Run programs, without a shell",
-    "File": "Read, write and find text files",
+    "Exit": "(exitCode int)\nEnds the script, after removing gos.File.Temp folders and killing gos.Exec.Group commands",
+    "File": "Read, write, find, copy and remove files",
     "Flow": "Run blocks one after another or at the same time",
     "ForEach": "(items, (item T)=>{ ... })\nRuns the block for every item, several at the same time, and waits for all of them",
+    "ForEachN": "(n int, items, (item T)=>{ ... })\nLike ForEach, but runs at most n at the same time",
     "GetArgs": "(index int) string\nAn argument of the script, counted from 1",
     "Helpers": "Small helpers",
     "HTTP": "Web requests",
     "JSON": "Read and write JSON",
+    "Lock": "(path string) FileLock\nA lock that only one program at a time can hold: .Try(), .Wait(), .Wait(10 * time.Second), .Unlock()",
+    "OnInterrupt": "(()=>{ ... })\nRuns the block when the script is asked to stop, such as with Ctrl-C",
     "Terminal": "Print to the terminal"
+  },
+  "gos.Archive": {
+    "TarGz": "(out string, {\"name\": path, ...})\nPacks files and folders into a .tar.gz, under these names",
+    "Untar": "(in string, folder string)\nUnpacks a .tar, .tar.gz or .tar.bz2. Nothing is written outside the folder",
+    "Zip": "(out string, {\"name\": path, ...})\nPacks files and folders into a .zip, under these names",
+    "Unzip": "(in string, folder string)\nUnpacks a .zip. Nothing is written outside the folder"
   },
   "gos.Exec": {
     "Run": "(command string, args ...string) string\nReturns the output. Stops the script if the command fails",
     "RunIgnoreErr": "(command string, args ...string) string\nReturns the output, and goes on if the command fails",
-    "RunCatchErr": "(command string, args ...string) Result\nReturns .Output, .ExitCode and .Err",
+    "RunCatchErr": "(command string, args ...string) Result\nReturns .Output, .Stdout, .Stderr, .ExitCode and .Err",
     "Interactive": "(command string, args ...string)\nConnects the command to the terminal. Stops the script if it fails",
-    "Pipe": "(command string, args ...string) Pipeline\nStarts a pipeline: .Pipe(...).Run() or .ToFile(path)"
+    "Pipe": "(command string, args ...string) Pipeline\nStarts a pipeline: .Pipe(...).Run() or .ToFile(path)",
+    "Start": "(command string, args ...string) Process\nStarts the command and goes on: .Wait(), .Lines(), .Write(line), .CloseInput(), .Signal(sig), .Kill(), .Running(), .Pid",
+    "In": "(folder string) Execute\nRuns the command in this folder: gos.Exec.In(\"src\").Run(\"make\")",
+    "Env": "(variables ...string) Execute\nAdds variables such as \"A=1\" to the command's environment",
+    "Clean": "() Execute\nLeaves out the script's own environment, except HOME and PATH",
+    "Timeout": "(limit time.Duration) Execute\nKills the command when it runs longer",
+    "Stdin": "(text string) Execute\nWhat the command reads as its input",
+    "Tee": "(path string) Execute\nAlso writes the output to this file, as it comes",
+    "Group": "() Execute\nTies the command and all it starts to the script: they are killed together",
+    "Files": "(files ...*os.File) Execute\nHands open files to the command, as its files 3, 4 and so on",
+    "Context": "(ctx context.Context) Execute\nKills the command when ctx is done. For gos.Flow.Timeout"
   },
   "gos.File": {
     "Read": "(path string) string\nReturns the whole file",
@@ -24,24 +46,35 @@
     "Write": "(path string, text string)\nReplaces what the file holds",
     "Append": "(path string, text string)\nAdds text at the end of the file",
     "Exists": "(path string) bool\nTells whether there is a file or folder",
-    "Find": "(pattern string) []string\nLists the files that match, such as \"logs/*.txt\""
+    "Find": "(pattern string) []string\nLists the files that match, such as \"logs/*.txt\" or \"src/**/*.go\"",
+    "Walk": "(root string, (path string, entry fs.DirEntry) error =>{ ... })\nRuns the block for everything in a folder. Return fs.SkipDir to leave a folder out",
+    "Copy": "(from string, to string)\nCopies a file",
+    "CopyDir": "(from string, to string)\nCopies what is in a folder into another one",
+    "Move": "(from string, to string)\nRenames a file or folder, also to another disk",
+    "Remove": "(path string)\nRemoves a file or an empty folder",
+    "RemoveAll": "(path string)\nRemoves a file or a folder with everything in it",
+    "MkdirAll": "(path string)\nCreates a folder, and those above it",
+    "Temp": "() string\nCreates a folder that is removed when the script ends"
   },
   "gos.Flow": {
     "Run": "(()=>{ ... }) Flow\nRuns the block and waits for it",
     "RunParallel": "(()=>{ ... }) Flow\nStarts the block and goes on",
-    "OnDone": "(()=>{ ... })\nWaits for the parallel blocks of its chain, then runs the block"
-  },
-  "gos.HTTP": {
-    "Get": "(url string) string\nReturns what the server sends",
-    "GetCatchErr": "(url string) Result\nReturns .Body, .StatusCode and .Err",
-    "Post": "(url string, contentType string, body string) string\nSends body and returns the answer",
-    "PostCatchErr": "(url string, contentType string, body string) Result\nReturns .Body, .StatusCode and .Err"
+    "OnDone": "(()=>{ ... })\nWaits for the parallel blocks of its chain, then runs the block",
+    "Timeout": "(limit time.Duration, (ctx context.Context)=>{ ... }) error\nWaits for the block, but no longer than limit: returns gos.ErrTimeout then. Use gos.Exec.Context(ctx) in it"
   },
   "gos.Helpers": {
     "Strings": "Text helpers"
   },
   "gos.Helpers.Strings": {
     "Format": "(format string, values ...any) string\nLike fmt.Sprintf"
+  },
+  "gos.HTTP": {
+    "Get": "(url string) string\nReturns what the server sends",
+    "GetCatchErr": "(url string) Result\nReturns .Body, .StatusCode and .Err",
+    "Post": "(url string, contentType string, body string) string\nSends body and returns the answer",
+    "PostCatchErr": "(url string, contentType string, body string) Result\nReturns .Body, .StatusCode and .Err",
+    "Download": "(url string, path string) Download\nWrites what the server sends to a file. Returns .SHA256, .SHA512 and .Size",
+    "DownloadCatchErr": "(url string, path string) Download\nReturns .SHA256, .SHA512, .Size, .StatusCode and .Err"
   },
   "gos.JSON": {
     "Parse": "(text string) Value\nReads JSON of any shape: .Get(\"users\", 0, \"name\"), .Set(\"name\", value)",
@@ -50,6 +83,7 @@
   },
   "gos.Terminal": {
     "Println": "(values ...any)\nPrints the values and ends the line",
-    "Printf": "(format string, values ...any)\nPrints like fmt.Printf"
+    "Printf": "(format string, values ...any)\nPrints like fmt.Printf",
+    "Eprintln": "(values ...any)\nPrints the values to stderr and ends the line"
   }
 }
