@@ -14,7 +14,8 @@ import (
 const usage = `Usage: gos <script> [arguments]            run a script
    or: cat script.gos | gos               run a script from stdin
    or: gos - [arguments]                  the same, with arguments
-   or: gos build <script> [output]        make a program that runs without gos and Go
+   or: gos build [-ldflags=<flags>] <script> [output]
+                                          make a program that runs without gos and Go
    or: gos check <script>                 show the script's errors without running it
    or: gos test <script> [flags]          run the tests in <script>_test.gos, with the flags of go test
    or: gos version                        show the version of gos`
@@ -33,10 +34,11 @@ func main() {
 	if len(args) > 0 {
 		switch args[0] {
 		case "build":
-			if len(args) < 2 || len(args) > 3 {
+			linkerFlags, rest := buildOptions(args[1:])
+			if len(rest) < 1 || len(rest) > 2 {
 				failUsage()
 			}
-			output, err := buildStandalone(cacheFolder, args[1], strings.Join(args[2:], ""))
+			output, err := buildStandalone(cacheFolder, rest[0], strings.Join(rest[1:], ""), linkerFlags)
 			if err != nil {
 				fail(err)
 			}
@@ -140,7 +142,25 @@ func isPiped(file *os.File) bool {
 // buildStandalone builds the script into output, by default the script's name
 // without its extension, in the current folder. GOOS and GOARCH choose another
 // system.
-func buildStandalone(cacheFolder, file, output string) (string, error) {
+// buildOptions takes -ldflags=<flags> or -ldflags <flags> from the front of
+// gos build's arguments.
+func buildOptions(args []string) (linkerFlags string, rest []string) {
+	for len(args) > 0 {
+		option := strings.TrimPrefix(args[0], "-")
+		if value, found := strings.CutPrefix(option, "-ldflags="); found {
+			linkerFlags, args = value, args[1:]
+		} else if value, found := strings.CutPrefix(option, "ldflags="); found {
+			linkerFlags, args = value, args[1:]
+		} else if (option == "ldflags" || option == "-ldflags") && len(args) > 1 {
+			linkerFlags, args = args[1], args[2:]
+		} else {
+			break
+		}
+	}
+	return linkerFlags, args
+}
+
+func buildStandalone(cacheFolder, file, output, linkerFlags string) (string, error) {
 	name, script, err := readScript(file)
 	if err != nil {
 		return "", err
@@ -158,7 +178,7 @@ func buildStandalone(cacheFolder, file, output string) (string, error) {
 	if output == name {
 		return "", errors.New("the program would replace the script, give it another name: gos build <script> <output>")
 	}
-	return output, compileScript(cacheFolder, name, script, standaloneBuild(output))
+	return output, compileScript(cacheFolder, name, script, standaloneBuild(output, linkerFlags))
 }
 
 func targetSystem() string {

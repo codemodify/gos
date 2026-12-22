@@ -3,6 +3,7 @@ package main
 import (
 	"archive/zip"
 	"bytes"
+	"debug/pe"
 	"encoding/json"
 	"fmt"
 	"go/ast"
@@ -570,7 +571,7 @@ func TestBuildStandalone(t *testing.T) {
 	script := filepath.Join(folder, "tool.gos")
 	os.WriteFile(script, []byte(`gos.Terminal.Println("arg", gos.GetArgs(1))`), 0600)
 
-	output, err := buildStandalone(t.TempDir(), script, filepath.Join(folder, "tool.bin"))
+	output, err := buildStandalone(t.TempDir(), script, filepath.Join(folder, "tool.bin"), "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -580,8 +581,55 @@ func TestBuildStandalone(t *testing.T) {
 		t.Errorf("got %q, %v", out, err)
 	}
 
-	if _, err := buildStandalone(t.TempDir(), script, script); err == nil {
+	if _, err := buildStandalone(t.TempDir(), script, script, ""); err == nil {
 		t.Error("replaced the script")
+	}
+}
+
+// gos build keeps its own -s -w and adds the -ldflags it is given, from
+// GOFLAGS and from its command line.
+func TestBuildLinkerFlags(t *testing.T) {
+	folder := t.TempDir()
+	script := filepath.Join(folder, "tool.gos")
+	os.WriteFile(script, []byte("var a, b = \"-\", \"-\"\n\nfunc main() { fmt.Println(a, b) }"), 0600)
+
+	t.Setenv("GOFLAGS", "-modcacherw -ldflags=-X=main.a=fromGOFLAGS")
+	linkerFlags, rest := buildOptions([]string{"-ldflags", "-X 'main.b=from option'", script, filepath.Join(folder, "tool.bin")})
+	if len(rest) != 2 {
+		t.Fatalf("arguments left: %q", rest)
+	}
+	output, err := buildStandalone(t.TempDir(), rest[0], rest[1], linkerFlags)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command(output).CombinedOutput(); string(out) != "fromGOFLAGS from option\n" || err != nil {
+		t.Errorf("got %q, %v", out, err)
+	}
+	if out, _ := exec.Command("go", "tool", "nm", output).CombinedOutput(); !strings.Contains(string(out), "no symbols") {
+		t.Errorf("-s is lost: %.200s", out)
+	}
+
+	// a windowed Windows program, built from Linux as well
+	t.Setenv("GOFLAGS", "")
+	t.Setenv("GOOS", "windows")
+	t.Setenv("GOARCH", "amd64")
+	output, err = buildStandalone(t.TempDir(), script, filepath.Join(folder, "tool.exe"), "-H=windowsgui")
+	if err != nil {
+		t.Fatal(err)
+	}
+	program, err := pe.Open(output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer program.Close()
+	if header, ok := program.OptionalHeader.(*pe.OptionalHeader64); !ok || header.Subsystem != pe.IMAGE_SUBSYSTEM_WINDOWS_GUI {
+		t.Errorf("not a windowed program: %#v", program.OptionalHeader)
+	}
+
+	for _, args := range [][]string{{"-ldflags=-H=windowsgui", "a.gos"}, {"--ldflags=-H=windowsgui", "a.gos", "b"}} {
+		if flags, rest := buildOptions(args); flags != "-H=windowsgui" || rest[0] != "a.gos" {
+			t.Errorf("%q: got %q, %q", args, flags, rest)
+		}
 	}
 }
 

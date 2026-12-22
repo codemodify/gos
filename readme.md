@@ -13,7 +13,7 @@
 - the first run builds the script, next runs start the cached binary from `gos` in your user cache folder (`~/.cache/gos` on Linux)
 - it is rebuilt when the script or `gos` changes, and removed after 30 days without a run
 
-- `gos build script.gos` makes a program that runs without `gos` and Go; `GOOS=windows gos build script.gos` makes it for another system
+- `gos build script.gos` makes a program that runs without `gos` and Go; `GOOS=windows gos build script.gos` makes it for another system; `gos build -ldflags=-H=windowsgui script.gos` adds linker flags to gos's own (`-s -w`), and so does `-ldflags` in `GOFLAGS`
 - `gos check script.gos` shows the errors without running it
 - `gos test script.gos` runs the `func TestX(t *testing.T)` tests in `script_test.gos` next to it, for scripts with a `func main`. Flags are those of `go test`: `-run`, `-v`
 

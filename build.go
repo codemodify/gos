@@ -121,12 +121,35 @@ func hostBuild(flags ...string) goBuild {
 }
 
 // standaloneBuild builds a small program that needs no C library either.
-func standaloneBuild(output string) goBuild {
-	build := goBuild{flags: []string{"-ldflags=-s -w", "-o", output}}
+// linkerFlags are added to gos's own, after the -ldflags in GOFLAGS: the
+// command line's -ldflags would otherwise replace them.
+func standaloneBuild(output string, linkerFlags string) goBuild {
+	ldflags := "-s -w"
+	for _, extra := range []string{goflagsLinkerFlags(), linkerFlags} {
+		if extra != "" {
+			ldflags += " " + extra
+		}
+	}
+	build := goBuild{flags: []string{"-ldflags=" + ldflags, "-o", output}}
 	if os.Getenv("CGO_ENABLED") == "" {
 		build.env = []string{"CGO_ENABLED=0"}
 	}
 	return build
+}
+
+// goflagsLinkerFlags returns the value of the last -ldflags in GOFLAGS, as go
+// would use it.
+func goflagsLinkerFlags() string {
+	value := ""
+	for _, flag := range strings.Fields(os.Getenv("GOFLAGS")) {
+		flag = strings.TrimPrefix(flag, "-")
+		if after, found := strings.CutPrefix(flag, "-ldflags="); found {
+			value = after
+		} else if after, found := strings.CutPrefix(flag, "ldflags="); found {
+			value = after
+		}
+	}
+	return value
 }
 
 func hostEnv() []string {
