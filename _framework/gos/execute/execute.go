@@ -31,11 +31,13 @@ type Result struct {
 // nothing for other commands, so what they return can be kept and used again,
 // also in blocks that run at the same time.
 type Execute interface {
-	// Run returns the command's output. It stops the script if it fails.
+	// Run returns the command's output, without the newlines at its end, as
+	// $(...) in a shell. It stops the script if it fails.
 	Run(cmdWithArgs string, args ...string) string
 	// RunIgnoreErr returns the output, and goes on if the command fails.
 	RunIgnoreErr(cmdWithArgs string, args ...string) string
-	// RunCatchErr lets the script handle a failure.
+	// RunCatchErr lets the script handle a failure. Its texts have no
+	// newlines at their end either.
 	RunCatchErr(cmdWithArgs string, args ...string) Result
 	// Interactive connects the command to the terminal: its output shows as
 	// it comes, and it can ask for input. It stops the script if it fails.
@@ -138,7 +140,7 @@ func (thisRef execute) Context(ctx context.Context) Execute {
 func (thisRef execute) Run(cmdWithArgs string, args ...string) string {
 	var output bytes.Buffer
 	result := thisRef.run(&output, nil, cmdWithArgs, args)
-	result.Output = output.String()
+	result.Output = trimEnd(output.String())
 	thisRef.stopIfFailed(describe(cmdWithArgs, args), result)
 	return result.Output
 }
@@ -146,15 +148,21 @@ func (thisRef execute) Run(cmdWithArgs string, args ...string) string {
 func (thisRef execute) RunIgnoreErr(cmdWithArgs string, args ...string) string {
 	var output bytes.Buffer
 	thisRef.run(&output, nil, cmdWithArgs, args)
-	return output.String()
+	return trimEnd(output.String())
 }
 
 func (thisRef execute) RunCatchErr(cmdWithArgs string, args ...string) Result {
 	var output, stdout, stderr bytes.Buffer
 	both := &lockedWriter{to: &output}
 	result := thisRef.run(io.MultiWriter(both, &stdout), io.MultiWriter(both, &stderr), cmdWithArgs, args)
-	result.Output, result.Stdout, result.Stderr = output.String(), stdout.String(), stderr.String()
+	result.Output, result.Stdout, result.Stderr = trimEnd(output.String()), trimEnd(stdout.String()), trimEnd(stderr.String())
 	return result
+}
+
+// trimEnd removes the newlines at the end of a command's output, as $(...)
+// does in a shell: "\n" and "\r\n".
+func trimEnd(text string) string {
+	return strings.TrimRight(text, "\r\n")
 }
 
 // run runs a command to its end. Without a stderr, both go to stdout, in the

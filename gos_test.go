@@ -292,6 +292,9 @@ case "upper":
 	os.Exit(0)
 case "ignore":
 	os.Exit(0)
+case "lines":
+	fmt.Print("  a\r\n\r\nb \r\n\n\n")
+	os.Exit(0)
 case "endless":
 	for { if _, err := fmt.Println("y"); err != nil { os.Exit(4) } }
 }
@@ -301,18 +304,20 @@ self := "'" + binary + "' "
 
 func TestExec(t *testing.T) {
 	expectRun(t, childScript+`
-fmt.Print(gos.Exec.Run(self + "args 'a b' \"c \\\" d\" e", "f  'g"))
-fmt.Print(gos.Exec.RunIgnoreErr(self + "fail"))
+fmt.Println(gos.Exec.Run(self + "args 'a b' \"c \\\" d\" e", "f  'g"))
+fmt.Println(gos.Exec.RunIgnoreErr(self + "fail"))
 failed := gos.Exec.RunCatchErr(self + "fail")
 fmt.Printf("%q %d %v\n", failed.Output, failed.ExitCode, failed.Err)
 fmt.Println(gos.Exec.RunCatchErr("").Err)
 fmt.Println(gos.Exec.RunCatchErr("a 'b").Err)
+fmt.Printf("%q\n", gos.Exec.Run(self + "lines")) // only the newlines at the end go
 gos.Exec.Interactive(self + "write")
 `, `["a b" "c \" d" "e" "f  'g"]
 output
-"output\n" 3 exit status 3
+"output" 3 exit status 3
 no command given
 missing closing quote in command: a 'b
+"  a\r\n\r\nb "
 one
 two
 `, 0)
@@ -337,7 +342,7 @@ func TestRunStopsTheScript(t *testing.T) {
 func TestPipe(t *testing.T) {
 	expectRun(t, childScript+`
 upper := gos.Exec.Pipe(self + "write").Pipe(self + "upper")
-fmt.Print(upper.Run())
+fmt.Println(upper.Run())
 upper.ToFile("out.txt")
 upper.AppendToFile("out.txt")
 fmt.Println(gos.File.Lines("out.txt"))

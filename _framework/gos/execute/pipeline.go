@@ -56,7 +56,7 @@ func (thisRef *pipeline) RunIgnoreErr() string {
 func (thisRef *pipeline) RunCatchErr() Result {
 	var output bytes.Buffer
 	result, messages := thisRef.run(&output)
-	result.Output, result.Stdout, result.Stderr = output.String()+messages, output.String(), messages
+	result.Output, result.Stdout, result.Stderr = trimEnd(output.String()+messages), trimEnd(output.String()), trimEnd(messages)
 	return result
 }
 

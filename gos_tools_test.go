@@ -262,13 +262,15 @@ func TestExecOptions(t *testing.T) {
 gos.File.MkdirAll("sub/deep")
 os.Setenv("SECRET", "s")
 how := gos.Exec.In("sub/deep").Env("A=1", "B=2")
-fmt.Print(how.Run(self + "env"), how.Env("A=3").Clean().Run(self + "env"), how.Run(self + "env"))
+fmt.Println(how.Run(self + "env"))
+fmt.Println(how.Env("A=3").Clean().Run(self + "env"))
+fmt.Println(how.Run(self + "env"))
 result := gos.Exec.RunCatchErr(self + "both")
 fmt.Printf("%q %q %d %d\n", result.Stdout, result.Stderr, len(result.Output), result.ExitCode)
 fmt.Println(gos.Exec.Stdin("typed").Run(self + "cat"))
-fmt.Print(gos.Exec.Tee("log").RunIgnoreErr(self + "both"))
-fmt.Printf("%q\n", gos.File.Read("log"))
-fmt.Print(gos.Exec.In("sub").Env("A=9").Pipe(self + "env").Pipe(self + "cat").Run())
+fmt.Println(gos.Exec.Tee("log").RunIgnoreErr(self + "both"))
+fmt.Printf("%q\n", gos.File.Read("log")) // the file keeps every byte
+fmt.Println(gos.Exec.In("sub").Env("A=9").Pipe(self + "env").Pipe(self + "cat").Run())
 fmt.Println(gos.Exec.Stdin("piped").Pipe(self + "cat").Pipe(self + "cat").Run())
 fmt.Println(gos.Exec.Env("PATH=" + gos.File.Temp()).RunCatchErr("go version").Err)
 fmt.Println(gos.Exec.In("nowhere").RunCatchErr(self + "env").Err != nil)
@@ -276,7 +278,7 @@ gos.Exec.Stdin("shown\n").Tee("log").Interactive(self + "cat")
 fmt.Print(gos.File.Read("log"))`, `deep 1 2 s true
 deep 3 2  true
 deep 1 2 s true
-"out\n" "err\n" 8 3
+"out" "err" 7 3
 typed
 out
 err
@@ -347,10 +349,10 @@ gos.ForEach(make([]int, 20), (n int)=>{
 })
 gos.Exec.Start("no-such-command-here")`, `got one
 got two true true timed out after 50ms
-"got one\ngot two\ngot three\n" 0 <nil> false "got one\ngot two\ngot three\n"
+"got one\ngot two\ngot three" 0 <nil> false "got one\ngot two\ngot three\n"
 got three
 false true
-"out\n" "err\n" 3
+"out" "err" 3
 true
 false
 FILE:LAST: no-such-command-here: exec: "no-such-command-here": executable file not found in $PATH

@@ -24,8 +24,8 @@
     "Unzip": "(in string, folder string)\nUnpacks a .zip. Nothing is written outside the folder"
   },
   "gos.Exec": {
-    "Run": "(command string, args ...string) string\nReturns the output. Stops the script if the command fails",
-    "RunIgnoreErr": "(command string, args ...string) string\nReturns the output, and goes on if the command fails",
+    "Run": "(command string, args ...string) string\nReturns the output, without the newlines at its end. Stops the script if the command fails",
+    "RunIgnoreErr": "(command string, args ...string) string\nReturns the output, without the newlines at its end, and goes on if the command fails",
     "RunCatchErr": "(command string, args ...string) Result\nReturns .Output, .Stdout, .Stderr, .ExitCode and .Err",
     "Interactive": "(command string, args ...string)\nConnects the command to the terminal. Stops the script if it fails",
     "Pipe": "(command string, args ...string) Pipeline\nStarts a pipeline: .Pipe(...).Run() or .ToFile(path)",

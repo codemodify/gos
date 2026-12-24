@@ -90,9 +90,9 @@ func (thisRef execute) start(name, cmdWithArgs string, args []string) (*Process,
 		case <-time.After(time.Second):
 		}
 		process.output.mutex.Lock()
-		result.Output = process.all.String()
+		result.Output = trimEnd(process.all.String())
 		process.output.mutex.Unlock()
-		result.Stdout, result.Stderr = process.stdout.text(), process.stderr.text()
+		result.Stdout, result.Stderr = trimEnd(process.stdout.text()), trimEnd(process.stderr.text())
 		process.result = result
 		close(process.ended)
 

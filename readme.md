@@ -170,9 +170,9 @@ commands run without a shell, and a failure stops the script and shows its line
 
 | | |
 |---|---|
-| `gos.Exec.Run("cp -r", from, to)` | returns the output; values after the command are passed as they are, spaces included |
+| `gos.Exec.Run("cp -r", from, to)` | returns the output without the newlines at its end, as `$(...)` in a shell; values after the command are passed as they are, spaces included |
 | `gos.Exec.RunIgnoreErr(...)` | the same, but goes on after a failure |
-| `gos.Exec.RunCatchErr(...)` | returns `.Output`, `.Stdout`, `.Stderr`, `.ExitCode` and `.Err` |
+| `gos.Exec.RunCatchErr(...)` | returns `.Output`, `.Stdout`, `.Stderr` (also without the newlines at their end), `.ExitCode` and `.Err` |
 | `gos.Exec.Interactive("vim", file)` | connects the command to the terminal |
 | `gos.Exec.Pipe("ps aux").Pipe("sort").Run()` | pipes; also `.RunIgnoreErr()`, `.RunCatchErr()`, `.ToFile(path)`, `.AppendToFile(path)` |
 | `gos.Exec.In("src").Env("A=1").Run("make")` | how to run it, for all of these calls: `.In(folder)`, `.Env(...)`, `.Clean()` for only `HOME` and `PATH`, `.Timeout(time.Minute)`, `.Stdin(text)`, `.Tee("log.txt")` to also write the output to a file, `.Group()`, `.Files(...)` for open files 3, 4 and so on |

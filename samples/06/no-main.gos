@@ -21,7 +21,7 @@ if result.Err != nil {
 }
 
 gos.Terminal.Println(title("pipes, without a shell"))
-gos.Terminal.Printf("%s", gos.Exec.Pipe("go env").Pipe("go version").Run())
+gos.Terminal.Println(gos.Exec.Pipe("go env").Pipe("go version").Run())
 
 gos.Terminal.Println(title("stop on a failure"))
 gos.Exec.Run("go nonsense")
